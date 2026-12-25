@@ -6,4 +6,3 @@
 #include "MemoryPool/MemoryPool.h"
 #include "MemoryPool/ScratchScope.h"
 #include "MemoryPool/PoolMatAllocator.h"
-#include "MemoryPool/Examples.h"

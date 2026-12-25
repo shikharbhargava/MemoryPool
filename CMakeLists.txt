@@ -16,7 +16,7 @@ enable_testing()
 # Add dependencies
 add_subdirectory(deps)
 add_subdirectory(MemoryPool)
-add_subdirectory(demo)
+add_subdirectory(Examples)
 add_subdirectory(MemoryPool/tests)
 
 add_executable(memoryPool main/main.cpp)
