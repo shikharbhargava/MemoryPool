@@ -1,10 +1,10 @@
-../../bin/MemoryPool_tests: \
+../../bin/Release/MemoryPool_tests: \
   /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/Scrt1.o \
   /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/crti.o \
   /usr/lib/gcc/x86_64-linux-gnu/13/crtbeginS.o \
   CMakeFiles/MemoryPool_tests.dir/MemoryPoolTests.cpp.o \
   CMakeFiles/MemoryPool_tests.dir/allocation_test.cpp.o \
-  ../../lib/libMemoryPool.so \
+  ../../lib/Release/libMemoryPool.so \
   ../../lib/libgtest.a \
   ../../lib/libgtest_main.a \
   /usr/lib/x86_64-linux-gnu/libopencv_stitching.so.4.6.0 \
@@ -116,7 +116,7 @@ CMakeFiles/MemoryPool_tests.dir/MemoryPoolTests.cpp.o:
 
 CMakeFiles/MemoryPool_tests.dir/allocation_test.cpp.o:
 
-../../lib/libMemoryPool.so:
+../../lib/Release/libMemoryPool.so:
 
 ../../lib/libgtest.a:
 

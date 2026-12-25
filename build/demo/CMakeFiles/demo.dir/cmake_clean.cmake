@@ -1,6 +1,6 @@
 file(REMOVE_RECURSE
-  "../bin/demo"
-  "../bin/demo.pdb"
+  "../bin/Release/demo"
+  "../bin/Release/demo.pdb"
   "CMakeFiles/demo.dir/link.d"
   "CMakeFiles/demo.dir/demo.cpp.o"
   "CMakeFiles/demo.dir/demo.cpp.o.d"

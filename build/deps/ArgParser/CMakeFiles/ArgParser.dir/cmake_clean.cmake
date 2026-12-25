@@ -1,6 +1,6 @@
 file(REMOVE_RECURSE
-  "../../lib/libArgParser.a"
-  "../../lib/libArgParser.pdb"
+  "../../lib/Release/libArgParser.a"
+  "../../lib/Release/libArgParser.pdb"
   "CMakeFiles/ArgParser.dir/src/ArgParser.cpp.o"
   "CMakeFiles/ArgParser.dir/src/ArgParser.cpp.o.d"
   "CMakeFiles/ArgParser.dir/src/ArgTypes.cpp.o"

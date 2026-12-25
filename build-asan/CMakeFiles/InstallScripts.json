@@ -1,0 +1,15 @@
+{
+	"InstallScripts" : 
+	[
+		"/mnt/g/github/MemoryPool/build-asan/cmake_install.cmake",
+		"/mnt/g/github/MemoryPool/build-asan/deps/cmake_install.cmake",
+		"/mnt/g/github/MemoryPool/build-asan/deps/utils/cmake_install.cmake",
+		"/mnt/g/github/MemoryPool/build-asan/deps/json/cmake_install.cmake",
+		"/mnt/g/github/MemoryPool/build-asan/deps/ArgParser/cmake_install.cmake",
+		"/mnt/g/github/MemoryPool/build-asan/deps/googletest/cmake_install.cmake",
+		"/mnt/g/github/MemoryPool/build-asan/MemoryPool/cmake_install.cmake",
+		"/mnt/g/github/MemoryPool/build-asan/demo/cmake_install.cmake",
+		"/mnt/g/github/MemoryPool/build-asan/MemoryPool/tests/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

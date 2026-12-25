@@ -6,5 +6,5 @@ CXX_DEFINES =
 
 CXX_INCLUDES = -I/mnt/g/github/MemoryPool/MemoryPool/tests/../include -I/mnt/g/github/MemoryPool/MemoryPool/include -isystem /usr/include/opencv4 -isystem /mnt/g/github/MemoryPool/deps/googletest/include -isystem /mnt/g/github/MemoryPool/deps/googletest
 
-CXX_FLAGS = -std=gnu++17
+CXX_FLAGS = -O3 -DNDEBUG -std=gnu++17
 

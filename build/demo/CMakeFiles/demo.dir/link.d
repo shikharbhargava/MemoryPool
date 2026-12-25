@@ -1,9 +1,9 @@
-../bin/demo: \
+../bin/Release/demo: \
   /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/Scrt1.o \
   /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/crti.o \
   /usr/lib/gcc/x86_64-linux-gnu/13/crtbeginS.o \
   CMakeFiles/demo.dir/demo.cpp.o \
-  ../lib/libMemoryPool.so \
+  ../lib/Release/libMemoryPool.so \
   /usr/lib/x86_64-linux-gnu/libopencv_stitching.so.4.6.0 \
   /usr/lib/x86_64-linux-gnu/libopencv_alphamat.so.4.6.0 \
   /usr/lib/x86_64-linux-gnu/libopencv_aruco.so.4.6.0 \
@@ -110,7 +110,7 @@
 
 CMakeFiles/demo.dir/demo.cpp.o:
 
-../lib/libMemoryPool.so:
+../lib/Release/libMemoryPool.so:
 
 /usr/lib/x86_64-linux-gnu/libopencv_stitching.so.4.6.0:
 

@@ -10,7 +10,7 @@ set(CMAKE_DEPENDS_LANGUAGES
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/mnt/g/github/MemoryPool/MemoryPool/tests/MemoryPoolTests.cpp" "MemoryPool/tests/CMakeFiles/MemoryPool_tests.dir/MemoryPoolTests.cpp.o" "gcc" "MemoryPool/tests/CMakeFiles/MemoryPool_tests.dir/MemoryPoolTests.cpp.o.d"
   "/mnt/g/github/MemoryPool/MemoryPool/tests/allocation_test.cpp" "MemoryPool/tests/CMakeFiles/MemoryPool_tests.dir/allocation_test.cpp.o" "gcc" "MemoryPool/tests/CMakeFiles/MemoryPool_tests.dir/allocation_test.cpp.o.d"
-  "" "bin/MemoryPool_tests" "gcc" "MemoryPool/tests/CMakeFiles/MemoryPool_tests.dir/link.d"
+  "" "bin/Release/MemoryPool_tests" "gcc" "MemoryPool/tests/CMakeFiles/MemoryPool_tests.dir/link.d"
   )
 
 # Targets to which this target links which contain Fortran sources.

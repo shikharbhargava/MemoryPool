@@ -9,7 +9,7 @@ set(CMAKE_DEPENDS_LANGUAGES
 # The set of dependency files which are needed:
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/mnt/g/github/MemoryPool/demo/demo.cpp" "demo/CMakeFiles/demo.dir/demo.cpp.o" "gcc" "demo/CMakeFiles/demo.dir/demo.cpp.o.d"
-  "" "bin/demo" "gcc" "demo/CMakeFiles/demo.dir/link.d"
+  "" "bin/Release/demo" "gcc" "demo/CMakeFiles/demo.dir/link.d"
   )
 
 # Targets to which this target links which contain Fortran sources.

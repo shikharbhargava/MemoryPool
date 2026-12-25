@@ -1,4 +1,4 @@
-../lib/libMemoryPool.so: \
+../lib/Release/libMemoryPool.so: \
   /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/crti.o \
   /usr/lib/gcc/x86_64-linux-gnu/13/crtbeginS.o \
   CMakeFiles/MemoryPool.dir/src/Arena.cpp.o \

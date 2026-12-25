@@ -14,7 +14,10 @@ void* HostBackend::allocate(size_t bytes, size_t alignment) {
         throw std::invalid_argument("Alignment must be a power of 2");
     }
 
-    void* ptr = aligned_alloc(alignment, bytes);
+    // aligned_alloc requires size to be a multiple of alignment
+    size_t aligned_bytes = ((bytes + alignment - 1) / alignment) * alignment;
+
+    void* ptr = aligned_alloc(alignment, aligned_bytes);
     if (!ptr) {
         throw std::bad_alloc();
     }
@@ -36,7 +39,10 @@ void* FakeBackend::allocate(size_t bytes, size_t alignment) {
         throw std::invalid_argument("Alignment must be a power of 2");
     }
 
-    void* ptr = aligned_alloc(alignment, bytes);
+    // aligned_alloc requires size to be a multiple of alignment
+    size_t aligned_bytes = ((bytes + alignment - 1) / alignment) * alignment;
+
+    void* ptr = aligned_alloc(alignment, aligned_bytes);
     if (!ptr) {
         throw std::bad_alloc();
     }

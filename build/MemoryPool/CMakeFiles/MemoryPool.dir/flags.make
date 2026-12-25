@@ -6,5 +6,5 @@ CXX_DEFINES = -DMemoryPool_EXPORTS
 
 CXX_INCLUDES = -I/mnt/g/github/MemoryPool/MemoryPool/include -isystem /usr/include/opencv4
 
-CXX_FLAGS = -std=gnu++17 -fPIC
+CXX_FLAGS = -O3 -DNDEBUG -std=gnu++17 -fPIC
 

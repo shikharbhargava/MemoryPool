@@ -15,7 +15,7 @@ set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/mnt/g/github/MemoryPool/MemoryPool/src/MemoryPool.cpp" "MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.o" "gcc" "MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.o.d"
   "/mnt/g/github/MemoryPool/MemoryPool/src/PoolMatAllocator.cpp" "MemoryPool/CMakeFiles/MemoryPool.dir/src/PoolMatAllocator.cpp.o" "gcc" "MemoryPool/CMakeFiles/MemoryPool.dir/src/PoolMatAllocator.cpp.o.d"
   "/mnt/g/github/MemoryPool/MemoryPool/src/ScratchScope.cpp" "MemoryPool/CMakeFiles/MemoryPool.dir/src/ScratchScope.cpp.o" "gcc" "MemoryPool/CMakeFiles/MemoryPool.dir/src/ScratchScope.cpp.o.d"
-  "" "lib/libMemoryPool.so" "gcc" "MemoryPool/CMakeFiles/MemoryPool.dir/link.d"
+  "" "lib/Release/libMemoryPool.so" "gcc" "MemoryPool/CMakeFiles/MemoryPool.dir/link.d"
   )
 
 # Targets to which this target links which contain Fortran sources.

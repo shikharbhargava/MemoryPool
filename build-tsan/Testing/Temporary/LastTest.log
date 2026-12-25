@@ -1,0 +1,19 @@
+Start testing: Dec 25 10:07 UTC
+----------------------------------------------------------
+1/1 Testing: MemoryPool_Tests
+1/1 Test: MemoryPool_Tests
+Command: "/mnt/g/github/MemoryPool/build-tsan/bin/Debug/MemoryPool_tests"
+Directory: /mnt/g/github/MemoryPool/build-tsan/MemoryPool/tests
+"MemoryPool_Tests" start time: Dec 25 10:07 UTC
+Output:
+----------------------------------------------------------
+FATAL: ThreadSanitizer: unexpected memory mapping 0x78d065072000-0x78d065500000
+<end of output>
+Test time =   0.22 sec
+----------------------------------------------------------
+Test Failed.
+"MemoryPool_Tests" end time: Dec 25 10:07 UTC
+"MemoryPool_Tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 25 10:07 UTC

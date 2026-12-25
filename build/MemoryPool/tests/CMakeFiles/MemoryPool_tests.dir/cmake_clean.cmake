@@ -1,6 +1,6 @@
 file(REMOVE_RECURSE
-  "../../bin/MemoryPool_tests"
-  "../../bin/MemoryPool_tests.pdb"
+  "../../bin/Release/MemoryPool_tests"
+  "../../bin/Release/MemoryPool_tests.pdb"
   "CMakeFiles/MemoryPool_tests.dir/link.d"
   "CMakeFiles/MemoryPool_tests.dir/MemoryPoolTests.cpp.o"
   "CMakeFiles/MemoryPool_tests.dir/MemoryPoolTests.cpp.o.d"

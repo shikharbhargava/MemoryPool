@@ -1,6 +1,6 @@
 file(REMOVE_RECURSE
-  "../lib/libMemoryPool.pdb"
-  "../lib/libMemoryPool.so"
+  "../lib/Release/libMemoryPool.pdb"
+  "../lib/Release/libMemoryPool.so"
   "CMakeFiles/MemoryPool.dir/link.d"
   "CMakeFiles/MemoryPool.dir/src/Arena.cpp.o"
   "CMakeFiles/MemoryPool.dir/src/Arena.cpp.o.d"

@@ -1,10 +1,10 @@
-bin/memoryPool: \
+bin/Release/memoryPool: \
   /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/Scrt1.o \
   /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/crti.o \
   /usr/lib/gcc/x86_64-linux-gnu/13/crtbeginS.o \
   CMakeFiles/memoryPool.dir/main/main.cpp.o \
-  lib/libArgParser.a \
-  lib/libMemoryPool.so \
+  lib/Release/libArgParser.a \
+  lib/Release/libMemoryPool.so \
   /usr/lib/x86_64-linux-gnu/libopencv_stitching.so.4.6.0 \
   /usr/lib/x86_64-linux-gnu/libopencv_alphamat.so.4.6.0 \
   /usr/lib/x86_64-linux-gnu/libopencv_aruco.so.4.6.0 \
@@ -98,9 +98,9 @@ bin/memoryPool: \
 
 CMakeFiles/memoryPool.dir/main/main.cpp.o:
 
-lib/libArgParser.a:
+lib/Release/libArgParser.a:
 
-lib/libMemoryPool.so:
+lib/Release/libMemoryPool.so:
 
 /usr/lib/x86_64-linux-gnu/libopencv_stitching.so.4.6.0:
 
