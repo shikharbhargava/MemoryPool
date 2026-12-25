@@ -12,8 +12,6 @@
 namespace memorypool {
 
 class MemoryBackend;
-template <typename T>
-class BackendAllocator;
 
 struct Block {
     uint64_t id;

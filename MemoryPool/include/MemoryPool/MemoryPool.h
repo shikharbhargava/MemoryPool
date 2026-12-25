@@ -13,6 +13,7 @@ namespace memorypool {
 
 class MemoryBackend;
 class ScratchScope;
+class Arena;
 
 template <typename T>
 class MemoryPool {
@@ -60,11 +61,13 @@ public:
 
     ScratchScope acquire_scope();
 
+    // For internal use
+    std::shared_ptr<Arena> get_or_create_arena();
+    MemoryBackend* backend() const { return backend_; }
+    Config config() const { return config_; }
+
 private:
     friend class ScratchScope;
-
-    class Arena;
-    struct Block;
 
     MemoryBackend* backend_;
     Config config_;
@@ -73,11 +76,10 @@ private:
     std::mutex pools_mutex_;
     std::map<std::thread::id, std::shared_ptr<Arena>> arenas_;
 
-    std::shared_ptr<Arena> get_or_create_arena();
-
     // Statistics
     mutable std::mutex stats_mutex_;
     Stats stats_;
 };
 
 }  // namespace memorypool
+

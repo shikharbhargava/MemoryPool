@@ -62,7 +62,7 @@ ScratchScope MemoryPool<T>::acquire_scope() {
 }
 
 template <typename T>
-std::shared_ptr<typename MemoryPool<T>::Arena> MemoryPool<T>::get_or_create_arena() {
+std::shared_ptr<Arena> MemoryPool<T>::get_or_create_arena() {
     std::thread::id tid = std::this_thread::get_id();
     std::lock_guard<std::mutex> lock(pools_mutex_);
 
