@@ -43,6 +43,12 @@
 },
 {
   "directory": "/mnt/g/github/MemoryPool/build/MemoryPool",
+  "command": "/usr/bin/c++ -DMemoryPool_EXPORTS -I/mnt/g/github/MemoryPool/MemoryPool/include -isystem /usr/include/opencv4 -std=gnu++17 -fPIC -o CMakeFiles/MemoryPool.dir/src/Examples.cpp.o -c /mnt/g/github/MemoryPool/MemoryPool/src/Examples.cpp",
+  "file": "/mnt/g/github/MemoryPool/MemoryPool/src/Examples.cpp",
+  "output": "MemoryPool/CMakeFiles/MemoryPool.dir/src/Examples.cpp.o"
+},
+{
+  "directory": "/mnt/g/github/MemoryPool/build/MemoryPool",
   "command": "/usr/bin/c++ -DMemoryPool_EXPORTS -I/mnt/g/github/MemoryPool/MemoryPool/include -isystem /usr/include/opencv4 -std=gnu++17 -fPIC -o CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.o -c /mnt/g/github/MemoryPool/MemoryPool/src/MemoryBackend.cpp",
   "file": "/mnt/g/github/MemoryPool/MemoryPool/src/MemoryBackend.cpp",
   "output": "MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.o"
@@ -64,5 +70,23 @@
   "command": "/usr/bin/c++ -DMemoryPool_EXPORTS -I/mnt/g/github/MemoryPool/MemoryPool/include -isystem /usr/include/opencv4 -std=gnu++17 -fPIC -o CMakeFiles/MemoryPool.dir/src/ScratchScope.cpp.o -c /mnt/g/github/MemoryPool/MemoryPool/src/ScratchScope.cpp",
   "file": "/mnt/g/github/MemoryPool/MemoryPool/src/ScratchScope.cpp",
   "output": "MemoryPool/CMakeFiles/MemoryPool.dir/src/ScratchScope.cpp.o"
+},
+{
+  "directory": "/mnt/g/github/MemoryPool/build/demo",
+  "command": "/usr/bin/c++  -I/mnt/g/github/MemoryPool/demo/../MemoryPool/include -I/mnt/g/github/MemoryPool/MemoryPool/include -isystem /usr/include/opencv4 -std=gnu++17 -o CMakeFiles/demo.dir/demo.cpp.o -c /mnt/g/github/MemoryPool/demo/demo.cpp",
+  "file": "/mnt/g/github/MemoryPool/demo/demo.cpp",
+  "output": "demo/CMakeFiles/demo.dir/demo.cpp.o"
+},
+{
+  "directory": "/mnt/g/github/MemoryPool/build/MemoryPool/tests",
+  "command": "/usr/bin/c++  -I/mnt/g/github/MemoryPool/MemoryPool/tests/../include -I/mnt/g/github/MemoryPool/MemoryPool/include -isystem /usr/include/opencv4 -isystem /mnt/g/github/MemoryPool/deps/googletest/include -isystem /mnt/g/github/MemoryPool/deps/googletest -std=gnu++17 -o CMakeFiles/MemoryPool_tests.dir/MemoryPoolTests.cpp.o -c /mnt/g/github/MemoryPool/MemoryPool/tests/MemoryPoolTests.cpp",
+  "file": "/mnt/g/github/MemoryPool/MemoryPool/tests/MemoryPoolTests.cpp",
+  "output": "MemoryPool/tests/CMakeFiles/MemoryPool_tests.dir/MemoryPoolTests.cpp.o"
+},
+{
+  "directory": "/mnt/g/github/MemoryPool/build/MemoryPool/tests",
+  "command": "/usr/bin/c++  -I/mnt/g/github/MemoryPool/MemoryPool/tests/../include -I/mnt/g/github/MemoryPool/MemoryPool/include -isystem /usr/include/opencv4 -isystem /mnt/g/github/MemoryPool/deps/googletest/include -isystem /mnt/g/github/MemoryPool/deps/googletest -std=gnu++17 -o CMakeFiles/MemoryPool_tests.dir/allocation_test.cpp.o -c /mnt/g/github/MemoryPool/MemoryPool/tests/allocation_test.cpp",
+  "file": "/mnt/g/github/MemoryPool/MemoryPool/tests/allocation_test.cpp",
+  "output": "MemoryPool/tests/CMakeFiles/MemoryPool_tests.dir/allocation_test.cpp.o"
 }
 ]

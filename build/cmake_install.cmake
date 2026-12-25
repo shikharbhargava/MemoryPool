@@ -66,6 +66,8 @@ if(NOT CMAKE_INSTALL_LOCAL_ONLY)
   # Include the install script for each subdirectory.
   include("/mnt/g/github/MemoryPool/build/deps/cmake_install.cmake")
   include("/mnt/g/github/MemoryPool/build/MemoryPool/cmake_install.cmake")
+  include("/mnt/g/github/MemoryPool/build/demo/cmake_install.cmake")
+  include("/mnt/g/github/MemoryPool/build/MemoryPool/tests/cmake_install.cmake")
 
 endif()
 

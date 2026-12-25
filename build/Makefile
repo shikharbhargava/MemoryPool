@@ -237,7 +237,38 @@ MemoryPool/fast:
 .PHONY : MemoryPool/fast
 
 #=============================================================================
+# Target rules for targets named demo
+
+# Build rule for target.
+demo: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 demo
+.PHONY : demo
+
+# fast build rule for target.
+demo/fast:
+	$(MAKE) $(MAKESILENT) -f demo/CMakeFiles/demo.dir/build.make demo/CMakeFiles/demo.dir/build
+.PHONY : demo/fast
+
+#=============================================================================
+# Target rules for targets named MemoryPool_tests
+
+# Build rule for target.
+MemoryPool_tests: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 MemoryPool_tests
+.PHONY : MemoryPool_tests
+
+# fast build rule for target.
+MemoryPool_tests/fast:
+	$(MAKE) $(MAKESILENT) -f MemoryPool/tests/CMakeFiles/MemoryPool_tests.dir/build.make MemoryPool/tests/CMakeFiles/MemoryPool_tests.dir/build
+.PHONY : MemoryPool_tests/fast
+
+#=============================================================================
 # Convenience rules to build test dependencies.
+
+# Build the dependencies of a test.
+test_prep/MemoryPool_Tests: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 test_prep/MemoryPool_Tests
+.PHONY : test_prep/MemoryPool_Tests
 
 # Build the dependencies of a test.
 test_prep/all: cmake_check_build_system
@@ -291,6 +322,8 @@ help:
 	@echo "... test"
 	@echo "... ArgParser"
 	@echo "... MemoryPool"
+	@echo "... MemoryPool_tests"
+	@echo "... demo"
 	@echo "... gtest"
 	@echo "... gtest_main"
 	@echo "... memoryPool"

@@ -81,4 +81,8 @@ std::shared_ptr<Arena> MemoryPool<T>::get_or_create_arena() {
 template class MemoryPool<float>;
 template class MemoryPool<std::byte>;
 
+// Explicit instantiation of reserve() for the demo
+template void MemoryPool<std::byte>::reserve<3, 2>(
+    const std::array<std::array<size_t, 2>, 3>&);
+
 }  // namespace memorypool

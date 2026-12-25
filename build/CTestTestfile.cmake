@@ -6,3 +6,5 @@
 # testing this directory and lists subdirectories to be tested as well.
 subdirs("deps")
 subdirs("MemoryPool")
+subdirs("demo")
+subdirs("MemoryPool/tests")

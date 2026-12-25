@@ -12,5 +12,3 @@ target_include_directories(MemoryPool PUBLIC
 target_link_libraries(MemoryPool PUBLIC ${OpenCV_LIBS})
 
 target_compile_features(MemoryPool PUBLIC cxx_std_17)
-
-# add_subdirectory(tests)

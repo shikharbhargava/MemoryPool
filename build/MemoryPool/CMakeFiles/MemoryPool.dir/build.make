@@ -100,10 +100,24 @@ MemoryPool/CMakeFiles/MemoryPool.dir/src/BackendAllocator.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/MemoryPool.dir/src/BackendAllocator.cpp.s"
 	cd /mnt/g/github/MemoryPool/build/MemoryPool && /usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /mnt/g/github/MemoryPool/MemoryPool/src/BackendAllocator.cpp -o CMakeFiles/MemoryPool.dir/src/BackendAllocator.cpp.s
 
+MemoryPool/CMakeFiles/MemoryPool.dir/src/Examples.cpp.o: MemoryPool/CMakeFiles/MemoryPool.dir/flags.make
+MemoryPool/CMakeFiles/MemoryPool.dir/src/Examples.cpp.o: /mnt/g/github/MemoryPool/MemoryPool/src/Examples.cpp
+MemoryPool/CMakeFiles/MemoryPool.dir/src/Examples.cpp.o: MemoryPool/CMakeFiles/MemoryPool.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/mnt/g/github/MemoryPool/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Building CXX object MemoryPool/CMakeFiles/MemoryPool.dir/src/Examples.cpp.o"
+	cd /mnt/g/github/MemoryPool/build/MemoryPool && /usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT MemoryPool/CMakeFiles/MemoryPool.dir/src/Examples.cpp.o -MF CMakeFiles/MemoryPool.dir/src/Examples.cpp.o.d -o CMakeFiles/MemoryPool.dir/src/Examples.cpp.o -c /mnt/g/github/MemoryPool/MemoryPool/src/Examples.cpp
+
+MemoryPool/CMakeFiles/MemoryPool.dir/src/Examples.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing CXX source to CMakeFiles/MemoryPool.dir/src/Examples.cpp.i"
+	cd /mnt/g/github/MemoryPool/build/MemoryPool && /usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /mnt/g/github/MemoryPool/MemoryPool/src/Examples.cpp > CMakeFiles/MemoryPool.dir/src/Examples.cpp.i
+
+MemoryPool/CMakeFiles/MemoryPool.dir/src/Examples.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling CXX source to assembly CMakeFiles/MemoryPool.dir/src/Examples.cpp.s"
+	cd /mnt/g/github/MemoryPool/build/MemoryPool && /usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /mnt/g/github/MemoryPool/MemoryPool/src/Examples.cpp -o CMakeFiles/MemoryPool.dir/src/Examples.cpp.s
+
 MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.o: MemoryPool/CMakeFiles/MemoryPool.dir/flags.make
 MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.o: /mnt/g/github/MemoryPool/MemoryPool/src/MemoryBackend.cpp
 MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.o: MemoryPool/CMakeFiles/MemoryPool.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/mnt/g/github/MemoryPool/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Building CXX object MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/mnt/g/github/MemoryPool/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_4) "Building CXX object MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.o"
 	cd /mnt/g/github/MemoryPool/build/MemoryPool && /usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.o -MF CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.o.d -o CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.o -c /mnt/g/github/MemoryPool/MemoryPool/src/MemoryBackend.cpp
 
 MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.i: cmake_force
@@ -117,7 +131,7 @@ MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.s: cmake_force
 MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.o: MemoryPool/CMakeFiles/MemoryPool.dir/flags.make
 MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.o: /mnt/g/github/MemoryPool/MemoryPool/src/MemoryPool.cpp
 MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.o: MemoryPool/CMakeFiles/MemoryPool.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/mnt/g/github/MemoryPool/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_4) "Building CXX object MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/mnt/g/github/MemoryPool/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_5) "Building CXX object MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.o"
 	cd /mnt/g/github/MemoryPool/build/MemoryPool && /usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.o -MF CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.o.d -o CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.o -c /mnt/g/github/MemoryPool/MemoryPool/src/MemoryPool.cpp
 
 MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.i: cmake_force
@@ -131,7 +145,7 @@ MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.s: cmake_force
 MemoryPool/CMakeFiles/MemoryPool.dir/src/PoolMatAllocator.cpp.o: MemoryPool/CMakeFiles/MemoryPool.dir/flags.make
 MemoryPool/CMakeFiles/MemoryPool.dir/src/PoolMatAllocator.cpp.o: /mnt/g/github/MemoryPool/MemoryPool/src/PoolMatAllocator.cpp
 MemoryPool/CMakeFiles/MemoryPool.dir/src/PoolMatAllocator.cpp.o: MemoryPool/CMakeFiles/MemoryPool.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/mnt/g/github/MemoryPool/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_5) "Building CXX object MemoryPool/CMakeFiles/MemoryPool.dir/src/PoolMatAllocator.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/mnt/g/github/MemoryPool/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_6) "Building CXX object MemoryPool/CMakeFiles/MemoryPool.dir/src/PoolMatAllocator.cpp.o"
 	cd /mnt/g/github/MemoryPool/build/MemoryPool && /usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT MemoryPool/CMakeFiles/MemoryPool.dir/src/PoolMatAllocator.cpp.o -MF CMakeFiles/MemoryPool.dir/src/PoolMatAllocator.cpp.o.d -o CMakeFiles/MemoryPool.dir/src/PoolMatAllocator.cpp.o -c /mnt/g/github/MemoryPool/MemoryPool/src/PoolMatAllocator.cpp
 
 MemoryPool/CMakeFiles/MemoryPool.dir/src/PoolMatAllocator.cpp.i: cmake_force
@@ -145,7 +159,7 @@ MemoryPool/CMakeFiles/MemoryPool.dir/src/PoolMatAllocator.cpp.s: cmake_force
 MemoryPool/CMakeFiles/MemoryPool.dir/src/ScratchScope.cpp.o: MemoryPool/CMakeFiles/MemoryPool.dir/flags.make
 MemoryPool/CMakeFiles/MemoryPool.dir/src/ScratchScope.cpp.o: /mnt/g/github/MemoryPool/MemoryPool/src/ScratchScope.cpp
 MemoryPool/CMakeFiles/MemoryPool.dir/src/ScratchScope.cpp.o: MemoryPool/CMakeFiles/MemoryPool.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/mnt/g/github/MemoryPool/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_6) "Building CXX object MemoryPool/CMakeFiles/MemoryPool.dir/src/ScratchScope.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/mnt/g/github/MemoryPool/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Building CXX object MemoryPool/CMakeFiles/MemoryPool.dir/src/ScratchScope.cpp.o"
 	cd /mnt/g/github/MemoryPool/build/MemoryPool && /usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT MemoryPool/CMakeFiles/MemoryPool.dir/src/ScratchScope.cpp.o -MF CMakeFiles/MemoryPool.dir/src/ScratchScope.cpp.o.d -o CMakeFiles/MemoryPool.dir/src/ScratchScope.cpp.o -c /mnt/g/github/MemoryPool/MemoryPool/src/ScratchScope.cpp
 
 MemoryPool/CMakeFiles/MemoryPool.dir/src/ScratchScope.cpp.i: cmake_force
@@ -160,6 +174,7 @@ MemoryPool/CMakeFiles/MemoryPool.dir/src/ScratchScope.cpp.s: cmake_force
 MemoryPool_OBJECTS = \
 "CMakeFiles/MemoryPool.dir/src/Arena.cpp.o" \
 "CMakeFiles/MemoryPool.dir/src/BackendAllocator.cpp.o" \
+"CMakeFiles/MemoryPool.dir/src/Examples.cpp.o" \
 "CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.o" \
 "CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.o" \
 "CMakeFiles/MemoryPool.dir/src/PoolMatAllocator.cpp.o" \
@@ -170,6 +185,7 @@ MemoryPool_EXTERNAL_OBJECTS =
 
 lib/libMemoryPool.so: MemoryPool/CMakeFiles/MemoryPool.dir/src/Arena.cpp.o
 lib/libMemoryPool.so: MemoryPool/CMakeFiles/MemoryPool.dir/src/BackendAllocator.cpp.o
+lib/libMemoryPool.so: MemoryPool/CMakeFiles/MemoryPool.dir/src/Examples.cpp.o
 lib/libMemoryPool.so: MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.o
 lib/libMemoryPool.so: MemoryPool/CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.o
 lib/libMemoryPool.so: MemoryPool/CMakeFiles/MemoryPool.dir/src/PoolMatAllocator.cpp.o
@@ -232,7 +248,7 @@ lib/libMemoryPool.so: /usr/lib/x86_64-linux-gnu/libopencv_photo.so.4.6.0
 lib/libMemoryPool.so: /usr/lib/x86_64-linux-gnu/libopencv_imgproc.so.4.6.0
 lib/libMemoryPool.so: /usr/lib/x86_64-linux-gnu/libopencv_core.so.4.6.0
 lib/libMemoryPool.so: MemoryPool/CMakeFiles/MemoryPool.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/mnt/g/github/MemoryPool/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Linking CXX shared library ../lib/libMemoryPool.so"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/mnt/g/github/MemoryPool/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Linking CXX shared library ../lib/libMemoryPool.so"
 	cd /mnt/g/github/MemoryPool/build/MemoryPool && $(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/MemoryPool.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.

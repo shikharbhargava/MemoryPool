@@ -233,6 +233,30 @@ src/BackendAllocator.cpp.s:
 	cd /mnt/g/github/MemoryPool/build && $(MAKE) $(MAKESILENT) -f MemoryPool/CMakeFiles/MemoryPool.dir/build.make MemoryPool/CMakeFiles/MemoryPool.dir/src/BackendAllocator.cpp.s
 .PHONY : src/BackendAllocator.cpp.s
 
+src/Examples.o: src/Examples.cpp.o
+.PHONY : src/Examples.o
+
+# target to build an object file
+src/Examples.cpp.o:
+	cd /mnt/g/github/MemoryPool/build && $(MAKE) $(MAKESILENT) -f MemoryPool/CMakeFiles/MemoryPool.dir/build.make MemoryPool/CMakeFiles/MemoryPool.dir/src/Examples.cpp.o
+.PHONY : src/Examples.cpp.o
+
+src/Examples.i: src/Examples.cpp.i
+.PHONY : src/Examples.i
+
+# target to preprocess a source file
+src/Examples.cpp.i:
+	cd /mnt/g/github/MemoryPool/build && $(MAKE) $(MAKESILENT) -f MemoryPool/CMakeFiles/MemoryPool.dir/build.make MemoryPool/CMakeFiles/MemoryPool.dir/src/Examples.cpp.i
+.PHONY : src/Examples.cpp.i
+
+src/Examples.s: src/Examples.cpp.s
+.PHONY : src/Examples.s
+
+# target to generate assembly for a file
+src/Examples.cpp.s:
+	cd /mnt/g/github/MemoryPool/build && $(MAKE) $(MAKESILENT) -f MemoryPool/CMakeFiles/MemoryPool.dir/build.make MemoryPool/CMakeFiles/MemoryPool.dir/src/Examples.cpp.s
+.PHONY : src/Examples.cpp.s
+
 src/MemoryBackend.o: src/MemoryBackend.cpp.o
 .PHONY : src/MemoryBackend.o
 
@@ -349,6 +373,9 @@ help:
 	@echo "... src/BackendAllocator.o"
 	@echo "... src/BackendAllocator.i"
 	@echo "... src/BackendAllocator.s"
+	@echo "... src/Examples.o"
+	@echo "... src/Examples.i"
+	@echo "... src/Examples.s"
 	@echo "... src/MemoryBackend.o"
 	@echo "... src/MemoryBackend.i"
 	@echo "... src/MemoryBackend.s"

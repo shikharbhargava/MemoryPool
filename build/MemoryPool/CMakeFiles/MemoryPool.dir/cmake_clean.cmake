@@ -6,6 +6,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/MemoryPool.dir/src/Arena.cpp.o.d"
   "CMakeFiles/MemoryPool.dir/src/BackendAllocator.cpp.o"
   "CMakeFiles/MemoryPool.dir/src/BackendAllocator.cpp.o.d"
+  "CMakeFiles/MemoryPool.dir/src/Examples.cpp.o"
+  "CMakeFiles/MemoryPool.dir/src/Examples.cpp.o.d"
   "CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.o"
   "CMakeFiles/MemoryPool.dir/src/MemoryBackend.cpp.o.d"
   "CMakeFiles/MemoryPool.dir/src/MemoryPool.cpp.o"

@@ -16,8 +16,8 @@ enable_testing()
 # Add dependencies
 add_subdirectory(deps)
 add_subdirectory(MemoryPool)
-
-# add_subdirectory(tests)
+add_subdirectory(demo)
+add_subdirectory(MemoryPool/tests)
 
 add_executable(memoryPool main/main.cpp)
 target_link_libraries(memoryPool PRIVATE ArgParser MemoryPool)
