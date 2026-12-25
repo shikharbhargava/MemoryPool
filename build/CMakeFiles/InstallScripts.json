@@ -1,0 +1,13 @@
+{
+	"InstallScripts" : 
+	[
+		"/mnt/g/github/MemoryPool/build/cmake_install.cmake",
+		"/mnt/g/github/MemoryPool/build/deps/cmake_install.cmake",
+		"/mnt/g/github/MemoryPool/build/deps/utils/cmake_install.cmake",
+		"/mnt/g/github/MemoryPool/build/deps/json/cmake_install.cmake",
+		"/mnt/g/github/MemoryPool/build/deps/ArgParser/cmake_install.cmake",
+		"/mnt/g/github/MemoryPool/build/deps/googletest/cmake_install.cmake",
+		"/mnt/g/github/MemoryPool/build/MemoryPool/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

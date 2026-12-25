@@ -1,0 +1,2 @@
+/usr/bin/ar qc ../../lib/libArgParser.a CMakeFiles/ArgParser.dir/src/ArgParser.cpp.o CMakeFiles/ArgParser.dir/src/ArgTypes.cpp.o
+/usr/bin/ranlib ../../lib/libArgParser.a
