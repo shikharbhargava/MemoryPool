@@ -132,4 +132,31 @@ void Arena::report_violation(const std::shared_ptr<Block>& block,
     }
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// Lazy per-thread buffer reservation
+// ═══════════════════════════════════════════════════════════════════
+
+void Arena::reserve_buffers(const std::vector<size_t>& buffer_sizes) {
+    // Sort buffer sizes in descending order for efficient memory packing
+    // Larger buffers first help with alignment and memory layout optimization
+    std::vector<size_t> sorted_sizes = buffer_sizes;
+    std::sort(sorted_sizes.begin(), sorted_sizes.end(), std::greater<size_t>());
+    
+    // Allocate each buffer and add to free pool
+    for (size_t buffer_size : sorted_sizes) {
+        if (buffer_size > 0) {
+            // Allocate buffer as pre-allocated (scope_id=0)
+            // This ensures it's not tied to any specific scope
+            auto block = allocate(buffer_size, 0);
+            
+            // Move to free pool immediately
+            // block is now available for future acquire_scope() calls
+            block->mark_deallocate_called();
+            deallocate(block);
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+
 }  // namespace memorypool

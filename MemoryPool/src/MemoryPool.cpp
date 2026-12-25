@@ -99,6 +99,27 @@ ScratchScope MemoryPool<T>::acquire_scope() {
     return ScratchScope(this);
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// Lazy per-thread reservation (dynamic at runtime)
+// ═══════════════════════════════════════════════════════════════════
+
+template <typename T>
+void MemoryPool<T>::reserve_buffers(const std::vector<size_t>& buffer_sizes) {
+    // Get or create arena for current thread
+    auto arena = get_or_create_arena();
+    
+    // Thread-safe: each thread has its own arena
+    arena->reserve_buffers(buffer_sizes);
+}
+
+template <typename T>
+void MemoryPool<T>::reserve_buffers(std::initializer_list<size_t> buffer_sizes) {
+    // Convert initializer list to vector and delegate
+    reserve_buffers(std::vector<size_t>(buffer_sizes));
+}
+
+// ═══════════════════════════════════════════════════════════════════
+
 template <typename T>
 std::shared_ptr<Arena> MemoryPool<T>::get_or_create_arena() {
     std::thread::id tid = std::this_thread::get_id();

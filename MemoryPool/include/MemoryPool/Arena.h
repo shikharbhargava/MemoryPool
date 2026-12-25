@@ -38,6 +38,15 @@ public:
     std::shared_ptr<Block> allocate(size_t size, uint64_t scope_id);
     void deallocate(std::shared_ptr<Block> block) noexcept;
 
+    // ═══════════════════════════════════════════════════════════
+    // Lazy per-thread buffer reservation
+    // ═══════════════════════════════════════════════════════════
+    /// Reserve a set of buffer sizes for lazy per-thread initialization
+    /// Allocates all buffers immediately and moves them to free pool
+    /// Can be called multiple times; each call adds to free pool
+    /// Thread-safe: each thread has its own arena
+    void reserve_buffers(const std::vector<size_t>& buffer_sizes);
+
     void reconfigure_blocks(size_t byte_limit, bool strict);
 
     struct ArenaStat {

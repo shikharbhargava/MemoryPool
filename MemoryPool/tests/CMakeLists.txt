@@ -12,4 +12,9 @@ target_link_libraries(MemoryPool_tests PRIVATE MemoryPool gtest gtest_main)
 
 target_compile_features(MemoryPool_tests PRIVATE cxx_std_17)
 
-add_test(NAME MemoryPool_Tests COMMAND MemoryPool_tests)
+# Discover individual Google Test cases
+include(GoogleTest)
+
+gtest_discover_tests(MemoryPool_tests
+    DISCOVERY_MODE POST_BUILD
+)

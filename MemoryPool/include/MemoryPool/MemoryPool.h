@@ -55,6 +55,18 @@ public:
         const std::array<std::array<size_t, MaxBlocksPerClass>, NumClasses>&
             class_requirements);
 
+    // ═══════════════════════════════════════════════════════════
+    // Lazy per-thread reservation
+    // ═══════════════════════════════════════════════════════════
+    /// Reserve buffers for current thread (lazy initialization)
+    /// Call from worker thread on first use with std::call_once
+    /// Can be called multiple times; each call accumulates buffers
+    void reserve_buffers(const std::vector<size_t>& buffer_sizes);
+    
+    /// Convenience overload with initializer list
+    /// Example: pool->reserve_buffers({SIZE1, SIZE2, SIZE3});
+    void reserve_buffers(std::initializer_list<size_t> buffer_sizes);
+
     void reconfigure(Config config);
 
     Stats stats() const;

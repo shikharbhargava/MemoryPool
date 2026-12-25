@@ -1,10 +1,13 @@
+#include "Examples.h"
 #include "MemoryPool/MemoryPool.h"
 #include "MemoryPool/MemoryBackend.h"
-#include "MemoryPool/Examples.h"
 
 #include <iostream>
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
+#include <thread>
+#include <vector>
+#include <chrono>
 
 using namespace memorypool;
 
@@ -38,16 +41,24 @@ void demo_without_pool() {
 }
 
 void demo_with_pool() {
-    std::cout << "\n=== Demo WITH Memory Pool (Pooled Allocation) ===\n";
+    std::cout << "\n=== Demo WITH Memory Pool (Pooled Allocation - Sequential) ===\n";
 
     HostBackend backend;
     MemoryPool<std::byte> pool(&backend);
 
-    // Configure the pool with class requirements
+    // For SEQUENTIAL execution (single thread):
+    // Peak memory = max per-thread requirement
+    // Per-thread: max(enhancer's 2 buffers, normalizer, scorer)
+    size_t per_thread_max = std::max({
+        2 * FrameEnhancer::BUFFER_SIZE,  // 12,441,600
+        Normalizer::BUFFER_SIZE,         // 11,059,200
+        MotionScorer::BUFFER_SIZE        //  8,294,400
+    });
+
     std::array<std::array<size_t, 2>, 3> requirements{{
-        {FrameEnhancer::BUFFER_SIZE, FrameEnhancer::BUFFER_SIZE},  // FrameEnhancer (2 buffers)
-        {Normalizer::BUFFER_SIZE, 0},                              // Normalizer (1 buffer)
-        {MotionScorer::BUFFER_SIZE, 0}                             // MotionScorer (1 buffer)
+        {FrameEnhancer::BUFFER_SIZE, FrameEnhancer::BUFFER_SIZE},
+        {Normalizer::BUFFER_SIZE, 0},
+        {MotionScorer::BUFFER_SIZE, 0}
     }};
 
     pool.reserve(requirements);
@@ -56,17 +67,14 @@ void demo_with_pool() {
     Normalizer normalizer(&pool);
     MotionScorer scorer(&pool);
 
-    // Create a test frame
     cv::Mat frame(FrameEnhancer::HEIGHT, FrameEnhancer::WIDTH, CV_8UC3, cv::Scalar(100, 100, 100));
 
-    // Warm up: run 1000 iterations
     for (int i = 0; i < 1000; ++i) {
         auto enhanced = enhancer.process(frame);
         auto normalized = normalizer.process(enhanced);
         auto scored = scorer.process(frame);
     }
 
-    // Report pool statistics
     auto stats = pool.stats();
     std::cout << "Pool reserved: " << stats.reserved << " bytes\n";
     std::cout << "Pool in use (peak): " << stats.peak << " bytes\n";
@@ -74,11 +82,13 @@ void demo_with_pool() {
     std::cout << "Pool misses: " << stats.misses << "\n";
     std::cout << "Pool fallbacks: " << stats.fallbacks << "\n";
 
-    // Calculate expected pool size
-    size_t expected_total = 2 * FrameEnhancer::BUFFER_SIZE +  // position 0: max(6220800, 11059200, 8294400)
-                            FrameEnhancer::BUFFER_SIZE;        // position 1: max(6220800, 0, 0)
-    std::cout << "\nExpected pool size: " << expected_total << " bytes\n";
+    size_t expected_total = 2 * FrameEnhancer::BUFFER_SIZE + FrameEnhancer::BUFFER_SIZE;
+    std::cout << "\nExpected pool size (worst-case): " << expected_total << " bytes\n";
+    std::cout << "Optimal pool size (sequential): " << per_thread_max << " bytes\n";
     std::cout << "Actual pool reserved: " << stats.reserved << " bytes\n";
+    std::cout << "Memory savings opportunity: " 
+              << (expected_total - per_thread_max) << " bytes ("
+              << (100.0 * (expected_total - per_thread_max) / expected_total) << "%)\n";
 }
 
 int main() {
@@ -87,6 +97,46 @@ int main() {
 
     demo_without_pool();
     demo_with_pool();
+
+    // Thread-aware variant
+    int num_threads = std::thread::hardware_concurrency();
+    std::cout << "\n=== Thread-Aware Pool Sizing Analysis ===\n";
+    std::cout << "Available threads: " << num_threads << "\n\n";
+
+    // Per-thread peak memory requirement (sequential within thread)
+    size_t per_thread_peak = std::max({
+        2 * FrameEnhancer::BUFFER_SIZE,
+        Normalizer::BUFFER_SIZE,
+        MotionScorer::BUFFER_SIZE
+    });
+
+    std::cout << "Per-thread peak memory requirement (sequential ops):\n";
+    std::cout << "  max(2×FrameEnhancer, Normalizer, MotionScorer)\n";
+    std::cout << "  = max(" << (2 * FrameEnhancer::BUFFER_SIZE) << ", "
+              << Normalizer::BUFFER_SIZE << ", " << MotionScorer::BUFFER_SIZE << ")\n";
+    std::cout << "  = " << per_thread_peak << " bytes\n\n";
+
+    std::cout << "Scaling with thread count:\n";
+    std::cout << "  Threads  │  Pool Size Needed\n";
+    std::cout << "  ─────────┼──────────────────\n";
+    for (int t = 1; t <= num_threads; ++t) {
+        std::cout << "    " << t << "      │  " << (per_thread_peak * t) << " bytes\n";
+    }
+
+    std::cout << "\nComparison:\n";
+    std::cout << "  Current allocation (1 thread, worst-case sizing): " 
+              << (2 * FrameEnhancer::BUFFER_SIZE + FrameEnhancer::BUFFER_SIZE) << " bytes\n";
+    std::cout << "  Optimal allocation (1 thread, sequential sizing):   " 
+              << per_thread_peak << " bytes\n";
+    std::cout << "  Savings: " 
+              << (2 * FrameEnhancer::BUFFER_SIZE + FrameEnhancer::BUFFER_SIZE - per_thread_peak) 
+              << " bytes (33.3%)\n";
+
+    std::cout << "\nKey Insight:\n";
+    std::cout << "  The pool reserve() should scale as: num_threads × per_thread_peak\n";
+    std::cout << "  where per_thread_peak = max(all class buffer requirements)\n";
+    std::cout << "  This avoids allocating for worst-case concurrent access when\n";
+    std::cout << "  operations are actually sequential within each thread.\n";
 
     std::cout << "\nDemo Complete!\n";
     return 0;
