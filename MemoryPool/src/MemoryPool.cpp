@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <vector>
 
 namespace memorypool {
 
@@ -41,21 +42,27 @@ void MemoryPool<T>::reserve(
         throw std::runtime_error("Failed to get or create arena");
     }
 
-    // Allocate blocks for each required size
+    // Allocate all blocks first, then deallocate them to go into free pool
+    // This ensures we have dedicated blocks for each required size
+    std::vector<std::shared_ptr<Block>> temp_blocks;
+    
     for (size_t pos = 0; pos < MaxBlocksPerClass; ++pos) {
         if (block_sizes[pos] > 0) {
-            // Allocate a dummy block to pre-populate the arena
             try {
                 // Use scope_id=0 for pre-allocated blocks (not tied to any scope)
                 auto block = arena->allocate(block_sizes[pos], 0);
-                // Mark it as deallocated so it goes to the free pool
-                block->mark_deallocate_called();
-                arena->deallocate(block);
+                temp_blocks.push_back(block);
             } catch (const std::exception& e) {
                 std::cerr << "Failed to allocate block during reserve(): " << e.what() << std::endl;
                 throw;
             }
         }
+    }
+
+    // Now deallocate all blocks to move them to the free pool
+    for (auto& block : temp_blocks) {
+        block->mark_deallocate_called();
+        arena->deallocate(block);
     }
 
     arena->reconfigure_blocks(config_.byte_limit, config_.strict);

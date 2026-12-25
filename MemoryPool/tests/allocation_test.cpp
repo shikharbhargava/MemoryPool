@@ -41,6 +41,7 @@ TEST_F(AllocationTest, ReserveCalculation) {
     EXPECT_GE(stats.reserved, 17280000);  // Allow some padding for alignment
 }
 
+
 TEST_F(AllocationTest, NoNewBlockAfterWarmup) {
     // Run 1000 loops and verify no new blocks are allocated after warm-up
     std::array<std::array<size_t, 1>, 1> reqs{{{{1024}}}};
