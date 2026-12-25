@@ -35,13 +35,29 @@ void MemoryPool<T>::reserve(
         }
     }
 
-    // Create or get the arena for this thread and allocate blocks
+    // Create or get the arena for this thread
     auto arena = get_or_create_arena();
     if (!arena) {
         throw std::runtime_error("Failed to get or create arena");
     }
 
-    // For now, just reconfigure
+    // Allocate blocks for each required size
+    for (size_t pos = 0; pos < MaxBlocksPerClass; ++pos) {
+        if (block_sizes[pos] > 0) {
+            // Allocate a dummy block to pre-populate the arena
+            try {
+                // Use scope_id=0 for pre-allocated blocks (not tied to any scope)
+                auto block = arena->allocate(block_sizes[pos], 0);
+                // Mark it as deallocated so it goes to the free pool
+                block->mark_deallocate_called();
+                arena->deallocate(block);
+            } catch (const std::exception& e) {
+                std::cerr << "Failed to allocate block during reserve(): " << e.what() << std::endl;
+                throw;
+            }
+        }
+    }
+
     arena->reconfigure_blocks(config_.byte_limit, config_.strict);
 }
 
@@ -53,6 +69,21 @@ void MemoryPool<T>::reconfigure(Config config) {
 template <typename T>
 typename MemoryPool<T>::Stats MemoryPool<T>::stats() const {
     std::lock_guard<std::mutex> lock(stats_mutex_);
+    // For now, aggregate stats from the first arena (single-threaded demo)
+    // In a full implementation, this would aggregate across all arenas
+    auto arena = const_cast<MemoryPool<T>*>(this)->get_or_create_arena();
+    if (arena) {
+        auto arena_stats = arena->stats();
+        Stats combined;
+        combined.reserved = arena_stats.reserved;
+        combined.in_use = arena_stats.in_use;
+        combined.peak = arena_stats.peak;
+        combined.hits = arena_stats.hits;
+        combined.misses = arena_stats.misses;
+        combined.fallbacks = arena_stats.fallbacks;
+        combined.violations = arena_stats.violations;
+        return combined;
+    }
     return stats_;
 }
 
@@ -84,5 +115,9 @@ template class MemoryPool<std::byte>;
 // Explicit instantiation of reserve() for the demo
 template void MemoryPool<std::byte>::reserve<3, 2>(
     const std::array<std::array<size_t, 2>, 3>&);
+
+// Explicit instantiation for tests
+template void MemoryPool<std::byte>::reserve<1, 1>(
+    const std::array<std::array<size_t, 1>, 1>&);
 
 }  // namespace memorypool
