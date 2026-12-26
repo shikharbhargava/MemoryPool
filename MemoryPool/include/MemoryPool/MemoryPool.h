@@ -41,11 +41,11 @@ public:
   /// position (largest first); they never add up.
   void reserve(const std::vector<std::size_t>& sizes)
   {
-    core_->local_arena()->reserve(*core_, sizes);
+    core_->local_arena()->reserve(*core_, sizes.data(), sizes.size());
   }
   void reserve(std::initializer_list<std::size_t> sizes)
   {
-    reserve(std::vector<std::size_t>(sizes));
+    core_->local_arena()->reserve(*core_, sizes.begin(), sizes.size());
   }
 
   /// Free the calling thread's unused blocks (for example after a resolution drop).

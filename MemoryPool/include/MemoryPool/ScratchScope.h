@@ -36,7 +36,7 @@ public:
   ScratchScope(MemoryPool<T>& pool, std::initializer_list<std::size_t> sizes)
     : ScratchScope(pool.core_)
   {
-    reserve(std::vector<std::size_t>(sizes));
+    reserve(sizes.begin(), sizes.size());
   }
 
   ~ScratchScope();
@@ -68,7 +68,7 @@ private:
   friend struct detail::WrapTraits;
 
   explicit ScratchScope(std::shared_ptr<detail::PoolCore> core);
-  void reserve(const std::vector<std::size_t>& sizes);
+  void reserve(const std::size_t* sizes, std::size_t count);
   void* raw(std::size_t bytes, int depth);  // for Span; released at scope exit
 
   struct Impl;

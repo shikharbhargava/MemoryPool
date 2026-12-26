@@ -65,7 +65,7 @@ class Arena
 {
 public:
   Block acquire(PoolCore& core, std::size_t bytes);
-  void reserve(PoolCore& core, const std::vector<std::size_t>& sizes);
+  void reserve(PoolCore& core, const std::size_t* sizes, std::size_t count);
   void release(Block block, bool poison) noexcept;
   void trim() noexcept;
   PoolStats stats() const;
@@ -79,6 +79,8 @@ private:
   mutable std::mutex mutex_;
   std::vector<Block> free_;
   std::vector<std::size_t> all_;  // capacity of every block, free or in use
+  // Working lists of reserve(), kept to reuse their capacity.
+  std::vector<std::size_t> needs_, have_, missing_, victims_;
   PoolStats stats_;
 };
 

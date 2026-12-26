@@ -6,8 +6,12 @@ add_executable(MemoryPool_tests
 target_link_libraries(MemoryPool_tests PRIVATE MemoryPool Examples gtest gtest_main)
 target_compile_features(MemoryPool_tests PRIVATE cxx_std_17)
 
+add_executable(MemoryPool_heap_tests heap_test.cpp)
+target_link_libraries(MemoryPool_heap_tests PRIVATE MemoryPool gtest gtest_main)
+
 include(GoogleTest)
 gtest_discover_tests(MemoryPool_tests DISCOVERY_MODE PRE_TEST)
+gtest_discover_tests(MemoryPool_heap_tests DISCOVERY_MODE PRE_TEST)
 
 # MemoryPool<bool> must not compile.
 configure_file(compile_fail_bool.cpp.in compile_fail_bool.cpp COPYONLY)

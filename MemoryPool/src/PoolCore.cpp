@@ -83,6 +83,7 @@ Block Arena::allocate_locked(PoolCore& core, std::size_t bytes)
 {
   free_.reserve(all_.size() + 1);  // so that release() never allocates
   all_.reserve(all_.size() + 1);
+  have_.reserve(all_.size() + 1);  // and reserve() does not after the first call
   Block block = core.factory(bytes, core.backend);
   all_.push_back(bytes);
   stats_.reserved += bytes;
@@ -124,43 +125,44 @@ Block Arena::acquire(PoolCore& core, std::size_t bytes)
   return block;
 }
 
-void Arena::reserve(PoolCore& core, const std::vector<std::size_t>& sizes)
+void Arena::reserve(PoolCore& core, const std::size_t* sizes, std::size_t count)
 {
-  std::vector<std::size_t> needs;
-  needs.reserve(sizes.size());
-  for (std::size_t s : sizes) needs.push_back(round_up(s));
-  std::sort(needs.begin(), needs.end(), std::greater<std::size_t>());
-
   const PoolConfig config = core.config();
   std::lock_guard<std::mutex> lock(mutex_);
+  // The working lists are members: clear() keeps their capacity, so after the
+  // first call on a thread this function does not touch the heap.
+  needs_.clear();
+  for (std::size_t i = 0; i < count; ++i) needs_.push_back(round_up(sizes[i]));
+  std::sort(needs_.begin(), needs_.end(), std::greater<std::size_t>());
+
   // Compare position by position, largest first. Where the free block is too
   // small (or there is none) it is replaced by one of the needed size, so the
   // result is the per-position maximum. Blocks held by an outer scope are not
   // in free_, so nested scopes get their own.
-  std::vector<std::size_t> have;
-  have.reserve(free_.size());
-  for (const auto& b : free_) have.push_back(b->capacity);
-  std::sort(have.begin(), have.end(), std::greater<std::size_t>());
+  have_.clear();
+  for (const auto& b : free_) have_.push_back(b->capacity);
+  std::sort(have_.begin(), have_.end(), std::greater<std::size_t>());
 
   std::size_t added = 0, removed = 0;
-  std::vector<std::size_t> missing, victims;
-  for (std::size_t i = 0; i < needs.size(); ++i)
+  missing_.clear();
+  victims_.clear();
+  for (std::size_t i = 0; i < needs_.size(); ++i)
   {
-    if (i < have.size() && have[i] >= needs[i]) continue;
-    missing.push_back(needs[i]);
-    added += needs[i];
-    if (i < have.size())
+    if (i < have_.size() && have_[i] >= needs_[i]) continue;
+    missing_.push_back(needs_[i]);
+    added += needs_[i];
+    if (i < have_.size())
     {
-      victims.push_back(have[i]);
-      removed += have[i];
+      victims_.push_back(have_[i]);
+      removed += have_[i];
     }
   }
-  if (missing.empty()) return;
+  if (missing_.empty()) return;
   // Check the limit for the whole plan before changing anything.
   check_limit_locked(config, added, removed);
 
-  for (std::size_t capacity : victims) drop_locked(capacity);  // free first, lower peak
-  for (std::size_t need : missing)
+  for (std::size_t capacity : victims_) drop_locked(capacity);  // free first, lower peak
+  for (std::size_t need : missing_)
   {
     Block block = allocate_locked(core, need);
     free_.push_back(std::move(block));  // already owned if a later one throws

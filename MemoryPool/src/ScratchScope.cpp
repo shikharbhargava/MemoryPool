@@ -140,9 +140,9 @@ std::uint64_t ScratchScope::id() const noexcept { return impl_->state->id; }
 
 std::size_t ScratchScope::fallback_count() noexcept { return fallbacks; }
 
-void ScratchScope::reserve(const std::vector<std::size_t>& sizes)
+void ScratchScope::reserve(const std::size_t* sizes, std::size_t count)
 {
-  impl_->arena->reserve(*impl_->core, sizes);
+  impl_->arena->reserve(*impl_->core, sizes, count);
 }
 
 cv::Mat ScratchScope::mat(int rows, int cols, int type)
