@@ -15,6 +15,7 @@
 
 using memorypool::MemoryPool;
 using memorypool::MemoryPoolPtr;
+using memorypool::ScratchScope;
 using Arguments::ArgParser;
 using Arguments::ArgTypes;
 
@@ -29,21 +30,51 @@ struct Pipeline
   examples::Normalizer normalizer;
   examples::MotionScorer scorer;
 
-  explicit Pipeline(MemoryPoolPtr<std::byte> pool = nullptr, bool debug = false, const std::string& debug_dir = "")
-    : enhancer(pool, debug, debug_dir), normalizer(pool, debug, debug_dir), scorer(pool, debug, debug_dir) {}
+  MemoryPoolPtr<std::byte> pool;  // nullptr: member mode
+
+  explicit Pipeline(MemoryPoolPtr<std::byte> pool_in = nullptr, bool debug = false, const std::string& debug_dir = "")
+    : enhancer(pool_in, debug, sub_dir(debug_dir, "enhancer")),
+    normalizer(pool_in, debug, sub_dir(debug_dir, "normalizer")),
+    scorer(pool_in, debug, sub_dir(debug_dir, "scorer")),
+    pool(pool_in) {}
+
+  // Each class writes files such as "out_inst0.png", so each needs its own folder.
+  static std::string sub_dir(const std::string& dir, const char* name)
+  {
+    return dir.empty() ? dir : dir + "/" + name;
+  }
 
   void run(const cv::Mat& frame)
   {
-    const cv::Mat enhanced = enhancer.process(frame);
-    normalizer.process(enhanced);
-    scorer.process(frame);
+    if (!pool)
+    {
+      const cv::Mat enhanced = enhancer.process(frame);
+      normalizer.process(enhanced);
+      scorer.process(frame);
+      return;
+    }
+    // Each output is borrowed only for as long as someone needs it.
+    const std::size_t pixels = frame.total();
+    ScratchScope frame_scope(*pool, { pixels * frame.elemSize() });
+    cv::Mat enhanced = frame_scope.mat(frame.rows, frame.cols, frame.type());
+    enhancer.process(frame, enhanced);
+    {
+      ScratchScope scope(*pool, { pixels * CV_ELEM_SIZE(CV_32FC3) });
+      cv::Mat normalized = scope.mat(frame.rows, frame.cols, CV_32FC3);
+      normalizer.process(enhanced, normalized);
+      // use `normalized` here
+    }
+    {
+      ScratchScope scope(*pool, { pixels * sizeof(float) });
+      cv::Mat score = scope.mat(frame.rows, frame.cols, CV_32FC1);
+      scorer.process(frame, score);
+      // use `score` here
+    }
   }
   std::size_t member_bytes() const
   {
     return enhancer.member_bytes() + normalizer.member_bytes() + scorer.member_bytes();
   }
-
-  Pipeline() = delete;
 
   Pipeline(const Pipeline&) = delete;
   Pipeline& operator=(const Pipeline&) = delete;
@@ -133,7 +164,8 @@ void run_threads(
     << "  class members: " << member_total / MiB << " MiB\n"
     << "  memory pool   : " << static_cast<double>(stats.reserved) / MiB << " MiB\n"
     << "  hits " << stats.hits << ", blocks allocated " << stats.misses
-    << ", violations " << stats.violations << "\n";
+    << ", violations " << stats.violations
+    << ", fallbacks " << ScratchScope::fallback_count() << "\n";
 }
 
 int main(int argc, const char** argv)

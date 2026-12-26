@@ -48,30 +48,33 @@ void FrameEnhancer::run(const cv::Mat& input, cv::Mat& bright, cv::Mat& contrast
 cv::Mat FrameEnhancer::process(const cv::Mat& input) const
 {
   cv::Mat out;
+  process(input, out);
+  return out;
+}
+
+void FrameEnhancer::process(const cv::Mat& input, cv::Mat& out) const
+{
   if (!pool_)
   {
     run(input, bright_, contrast_, out);
-    return out;
+    return;
   }
   const std::size_t n = bytes_of(input);
   ScratchScope scope(*pool_, { n, n });
   cv::Mat bright = scope.mat(input.rows, input.cols, input.type());
   cv::Mat contrast = scope.mat(input.rows, input.cols, input.type());
   run(input, bright, contrast, out);
-  return out;
 }
 
 std::size_t FrameEnhancer::member_bytes() const { return bytes_of(bright_) + bytes_of(contrast_); }
 
 // ---- Normalizer ------------------------------------------------------------
 
-void Normalizer::run(const cv::Mat& input, cv::Mat& scaled, cv::Mat& out) const
+void Normalizer::process(const cv::Mat& input, cv::Mat& out) const
 {
-  input.convertTo(scaled, CV_32FC3, 1.0 / 255.0);
-  cv::subtract(scaled, cv::Scalar(0.5, 0.5, 0.5), out);
+  input.convertTo(out, CV_32FC3, 1.0 / 255.0, -0.5);  // scale and shift in one step
   if (debug_)
   {
-    debug_write(debug_dir_, debug_name("scaled", instance_id_), scaled);
     debug_write(debug_dir_, debug_name("out", instance_id_), out);
     instance_id_++;
   }
@@ -80,18 +83,11 @@ void Normalizer::run(const cv::Mat& input, cv::Mat& scaled, cv::Mat& out) const
 cv::Mat Normalizer::process(const cv::Mat& input) const
 {
   cv::Mat out;
-  if (!pool_)
-  {
-    run(input, scaled_, out);
-    return out;
-  }
-  ScratchScope scope(*pool_, { input.total() * CV_ELEM_SIZE(CV_32FC3) });
-  cv::Mat scaled = scope.mat(input.rows, input.cols, CV_32FC3);
-  run(input, scaled, out);
+  process(input, out);
   return out;
 }
 
-std::size_t Normalizer::member_bytes() const { return bytes_of(scaled_); }
+std::size_t Normalizer::member_bytes() const { return 0; }
 
 // ---- MotionScorer ----------------------------------------------------------
 
@@ -115,24 +111,27 @@ void MotionScorer::run(const cv::Mat& frame, cv::Mat& gray, cv::Mat& previous_gr
 cv::Mat MotionScorer::process(const cv::Mat& frame)
 {
   cv::Mat out;
+  process(frame, out);
+  return out;
+}
+
+void MotionScorer::process(const cv::Mat& frame, cv::Mat& score)
+{
   if (!pool_)
   {
     run(frame, gray_, previous_gray_, diff_, score_);
-    out = score_.clone();
+    score_.copyTo(score);
   }
   else
   {
     const std::size_t n = frame.total();
-    ScratchScope scope(*pool_, { n, n, n, n * sizeof(float) });
+    ScratchScope scope(*pool_, { n, n, n });
     cv::Mat gray = scope.mat(frame.rows, frame.cols, CV_8UC1);
     cv::Mat previous_gray = scope.mat(frame.rows, frame.cols, CV_8UC1);
     cv::Mat diff = scope.mat(frame.rows, frame.cols, CV_8UC1);
-    cv::Mat score = scope.mat(frame.rows, frame.cols, CV_32FC1);
     run(frame, gray, previous_gray, diff, score);
-    out = score.clone();  // results that leave process() are copies
   }
   frame.copyTo(previous_);
-  return out;
 }
 
 std::size_t MotionScorer::member_bytes() const
