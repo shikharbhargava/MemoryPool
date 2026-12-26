@@ -1,3 +1,7 @@
+/**
+ * @file MemoryPool.h
+ * @brief Umbrella header: include this one to use the whole library.
+ */
 #pragma once
 
 #include "MemoryPool/MemoryBackend.h"

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <new>
+#include <thread>
 
 #include <gtest/gtest.h>
 
@@ -61,4 +62,45 @@ TEST(Heap, DeclaringSizesAddsNoAllocationToAScope)
   before = heap_calls;
   { ScratchScope scope(pool, { 4096, 1024, 2048 }); }
   EXPECT_EQ(heap_calls - before, plain);
+}
+
+// After warm-up the only heap objects left are the scope's counters and one
+// UMatData per Mat: leases are reused and the scope has no separate Impl.
+TEST(Heap, WarmScopeAllocatesOnlyCountersAndUMatData)
+{
+  MemoryPool<std::byte> pool;
+  auto use = [&pool](int mats)
+  {
+    ScratchScope scope(pool, { 4096, 4096, 4096 });
+    cv::Mat held[3];
+    for (int i = 0; i < mats; ++i) held[i] = scope.mat(64, 64, CV_8UC1);
+  };
+  use(3);
+
+  for (int mats = 0; mats <= 3; ++mats)
+  {
+    const std::size_t before = heap_calls;
+    use(mats);
+    EXPECT_EQ(heap_calls - before, 1u + static_cast<std::size_t>(mats)) << mats << " Mats";
+  }
+}
+
+// A lease returned by another thread goes back to the arena it came from.
+TEST(Heap, LeaseReturnedOnAnotherThreadIsReused)
+{
+  MemoryPool<std::byte> pool;
+  pool.set_violation_handler([](const memorypool::Violation&) {});
+  cv::Mat escaped;
+  {
+    ScratchScope scope(pool, { 4096 });
+    escaped = scope.mat(64, 64, CV_8UC1);
+  }
+  std::thread([&escaped] { escaped.release(); }).join();
+
+  const std::size_t before = heap_calls;
+  {
+    ScratchScope scope(pool, { 4096 });
+    cv::Mat m = scope.mat(64, 64, CV_8UC1);
+  }
+  EXPECT_EQ(heap_calls - before, 2u);  // counters and UMatData, no new lease
 }

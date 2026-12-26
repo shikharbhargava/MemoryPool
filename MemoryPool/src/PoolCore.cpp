@@ -177,6 +177,36 @@ void Arena::release(Block block, bool poison) noexcept
   free_.push_back(std::move(block));
 }
 
+std::unique_ptr<Lease> Arena::take_lease()
+{
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (!spare_.empty())
+  {
+    std::unique_ptr<Lease> lease = std::move(spare_.back());
+    spare_.pop_back();
+    return lease;
+  }
+  // Only while warming up: more buffers are out than ever before. Make room in
+  // spare_ first, so that recycle() can never need to allocate.
+  spare_.reserve(leases_ + 1);
+  auto lease = std::make_unique<Lease>();
+  ++leases_;
+  return lease;
+}
+
+void Arena::recycle(std::unique_ptr<Lease> lease) noexcept
+{
+  // A spare lease must not keep anything alive: not the block, not the finished
+  // scope, and not this arena.
+  lease->block.reset();
+  lease->arena.reset();
+  lease->scope.reset();
+  lease->poison = false;
+
+  std::lock_guard<std::mutex> lock(mutex_);
+  spare_.push_back(std::move(lease));  // capacity was reserved in take_lease()
+}
+
 void Arena::trim() noexcept
 {
   std::lock_guard<std::mutex> lock(mutex_);

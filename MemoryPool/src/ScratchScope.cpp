@@ -10,34 +10,29 @@ namespace memorypool
 namespace
 {
 
-/// Counts what one scope still has outstanding. Shared with its Mats.
-struct ScopeState
-{
-  std::uint64_t id = 0;
-  std::atomic<std::size_t> blocks { 0 };
-  std::atomic<std::size_t> bytes { 0 };
-};
+using detail::Lease;
 
-/// Kept in UMatData::userdata until the last reference to the Mat dies.
-struct Lease
-{
-  detail::Block block;
-  std::weak_ptr<detail::Arena> arena;  // may be gone: thread exit, pool destroyed
-  std::shared_ptr<ScopeState> scope;
-  bool poison = false;
-};
-
-thread_local Lease* pending = nullptr;  // hand-over from mat() to allocate()
+// Set by mat() just before Mat::create and taken by allocate() inside it. This is
+// how the lease reaches OpenCV's callback, which has no argument for it.
+thread_local Lease* pending = nullptr;
 std::atomic<std::size_t> fallbacks { 0 };
 std::atomic<std::uint64_t> next_scope_id { 1 };
 
-void give_back(Lease& lease) noexcept
+// Ends a loan: uncount it, free the block for the next user, keep the lease.
+void give_back(std::unique_ptr<Lease> lease) noexcept
 {
-  --lease.scope->blocks;
-  lease.scope->bytes -= lease.block->capacity;
-  if (auto arena = lease.arena.lock()) arena->release(std::move(lease.block), lease.poison);
+  --lease->scope->blocks;
+  lease->scope->bytes -= lease->block->capacity;
+  if (auto arena = lease->arena.lock())
+  {
+    arena->release(std::move(lease->block), lease->poison);
+    arena->recycle(std::move(lease));
+  }
+  // Otherwise the arena is gone (thread exit or pool destroyed). The block and
+  // the lease are freed here, when `lease` goes out of scope.
 }
 
+// The callbacks through which OpenCV creates and destroys pooled Mats.
 class PoolMatAllocator final : public cv::MatAllocator
 {
 public:
@@ -93,69 +88,72 @@ public:
   void deallocate(cv::UMatData* u) const override
   {  // after the LAST reference
     if (!u) return;
-    std::unique_ptr<Lease> lease(static_cast<Lease*>(u->userdata));
-    give_back(*lease);
+    give_back(std::unique_ptr<Lease>(static_cast<Lease*>(u->userdata)));
     delete u;
   }
 };
 
 }  // namespace
 
-struct ScratchScope::Impl
+std::unique_ptr<Lease> ScratchScope::borrow(std::size_t bytes)
 {
-  std::shared_ptr<detail::PoolCore> core;
-  std::shared_ptr<detail::Arena> arena;
-  std::shared_ptr<ScopeState> state;
-  std::vector<std::unique_ptr<Lease>> raw;  // Span leases
-
-  std::unique_ptr<Lease> lease(std::size_t bytes)
+  // The lease comes first: if taking a block failed after that, nothing is lost,
+  // whereas a block without a lease could not be returned.
+  std::unique_ptr<Lease> lease = arena_->take_lease();
+  try
   {
-    auto l = std::make_unique<Lease>();
-    l->arena = arena;
-    l->scope = state;
-    l->poison = core->config().poison;
-    l->block = arena->acquire(*core, bytes);  // limit errors reach the caller here
-    ++state->blocks;
-    state->bytes += l->block->capacity;
-    return l;
+    lease->block = arena_->acquire(*core_, bytes);  // limit errors reach the caller here
   }
-};
+  catch (...)
+  {
+    arena_->recycle(std::move(lease));
+    throw;
+  }
+  lease->arena = arena_;
+  lease->scope = state_;
+  lease->poison = core_->config().poison;
+  ++state_->blocks;
+  state_->bytes += lease->block->capacity;
+  return lease;
+}
 
 ScratchScope::ScratchScope(std::shared_ptr<detail::PoolCore> core)
-  : impl_(std::make_unique<Impl>())
+  : core_(std::move(core)),
+  arena_(core_->local_arena()),
+  state_(std::make_shared<detail::ScopeState>())  // may outlive the scope
 {
-  impl_->core = std::move(core);
-  impl_->arena = impl_->core->local_arena();
-  impl_->state = std::make_shared<ScopeState>();
-  impl_->state->id = next_scope_id++;
+  state_->id = next_scope_id++;
 }
 
 ScratchScope::~ScratchScope()
 {
-  for (auto& lease : impl_->raw) give_back(*lease);
-  const std::size_t left = impl_->state->blocks;
-  if (left != 0) impl_->core->report({ impl_->state->id, left, impl_->state->bytes });
+  for (auto& lease : raw_) give_back(std::move(lease));
+  // Anything still counted is a Mat that outlives this scope.
+  const std::size_t left = state_->blocks;
+  if (left != 0) core_->report({ state_->id, left, state_->bytes });
 }
 
-std::uint64_t ScratchScope::id() const noexcept { return impl_->state->id; }
+std::uint64_t ScratchScope::id() const noexcept { return state_->id; }
 
 std::size_t ScratchScope::fallback_count() noexcept { return fallbacks; }
 
 void ScratchScope::reserve(const std::size_t* sizes, std::size_t count)
 {
-  impl_->arena->reserve(*impl_->core, sizes, count);
+  arena_->reserve(*core_, sizes, count);
 }
 
 cv::Mat ScratchScope::mat(int rows, int cols, int type)
 {
   if (rows <= 0 || cols <= 0) throw std::invalid_argument("MemoryPool: empty Mat requested");
-  if (impl_->core->depth >= 0 && CV_MAT_DEPTH(type) != impl_->core->depth)
+  if (core_->depth >= 0 && CV_MAT_DEPTH(type) != core_->depth)
     throw std::invalid_argument("MemoryPool: Mat depth differs from the pool element type");
   const std::size_t elem = CV_ELEM_SIZE(type);
   const std::size_t count = static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols);
   if (count > std::numeric_limits<std::size_t>::max() / elem) throw std::bad_alloc();
 
-  auto lease = impl_->lease(count * elem);
+  // Take the block before Mat::create: OpenCV swallows exceptions thrown by an
+  // allocator, so a limit error raised inside it would be lost.
+  auto lease = borrow(count * elem);
   cv::Mat m;
   m.allocator = PoolMatAllocator::instance();
   pending = lease.get();
@@ -166,13 +164,14 @@ cv::Mat ScratchScope::mat(int rows, int cols, int type)
   catch (...)
   {
     pending = nullptr;
-    give_back(*lease);
+    give_back(std::move(lease));
     throw;
   }
+  // If OpenCV fell back to its own allocator, the block was never used.
   if (!m.u || m.u->currAllocator != PoolMatAllocator::instance())
   {
     pending = nullptr;
-    give_back(*lease);
+    give_back(std::move(lease));
     throw std::runtime_error("MemoryPool: OpenCV did not use the pool allocator");
   }
   lease.release();  // now owned by the Mat's UMatData
@@ -181,11 +180,11 @@ cv::Mat ScratchScope::mat(int rows, int cols, int type)
 
 void* ScratchScope::raw(std::size_t bytes, int depth)
 {
-  if (impl_->core->depth >= 0 && depth != impl_->core->depth)
+  if (core_->depth >= 0 && depth != core_->depth)
     throw std::invalid_argument("MemoryPool: Span type differs from the pool element type");
-  impl_->raw.reserve(impl_->raw.size() + 1);
-  impl_->raw.push_back(impl_->lease(bytes));
-  return impl_->raw.back()->block->data;
+  raw_.reserve(raw_.size() + 1);  // so that push_back cannot throw and lose the lease
+  raw_.push_back(borrow(bytes));
+  return raw_.back()->block->data;
 }
 
 }  // namespace memorypool

@@ -50,8 +50,9 @@ in any order.
 - Sharing works only between classes on the same thread. N threads need N arenas.
 - Arenas do not shrink by themselves; call `trim()` on the owning thread.
 - `byte_limit` applies per thread.
-- Each `mat()` call makes two small heap allocations for bookkeeping
-  (the lease and OpenCV's `UMatData`); the pixel buffer is reused.
+- Bookkeeping still uses the heap: one small allocation per scope (its counters)
+  and one per `mat()` call (OpenCV's `UMatData`). Leases are reused from a
+  per-arena spare list, and pixel buffers from the blocks.
 - Only host memory is implemented.
 
 ## GPU memory (not implemented)
