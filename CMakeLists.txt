@@ -18,13 +18,3 @@ add_subdirectory(deps)
 add_subdirectory(MemoryPool)
 add_subdirectory(Examples)
 add_subdirectory(MemoryPool/tests)
-
-add_executable(memoryPool main/main.cpp)
-target_link_libraries(memoryPool PRIVATE ArgParser MemoryPool)
-
-# Install targets
-install(TARGETS memoryPool
-  RUNTIME DESTINATION bin
-  LIBRARY DESTINATION lib
-  ARCHIVE DESTINATION lib
-)

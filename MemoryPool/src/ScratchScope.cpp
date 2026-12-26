@@ -49,9 +49,14 @@ public:
     return allocator;
   }
 
-  cv::UMatData* allocate(int dims, const int* sizes, int type, void* data, std::size_t* step,
-    cv::AccessFlag flags, cv::UMatUsageFlags usage) const override
-
+  cv::UMatData* allocate(
+    int dims,
+    const int* sizes,
+    int type,
+    void* data,
+    std::size_t* step,
+    cv::AccessFlag flags,
+    cv::UMatUsageFlags usage) const override
   {
     // getUMat() asks the Mat's allocator to wrap existing data. That is a
     // second header over memory we already track, so OpenCV's own allocator
@@ -61,15 +66,11 @@ public:
         usage);
     std::size_t total = CV_ELEM_SIZE(type);
     for (int i = dims - 1; i >= 0; --i)
-
-
     {
       if (step) step[i] = total;
       total *= static_cast<std::size_t>(sizes[i]);
     }
     if (!pending || pending->block->capacity < total)
-
-
     {
       // OpenCV catches this and uses its default allocator.
       ++fallbacks;
@@ -89,7 +90,8 @@ public:
     return u != nullptr;
   }
 
-  void deallocate(cv::UMatData* u) const override {  // after the LAST reference
+  void deallocate(cv::UMatData* u) const override
+  {  // after the LAST reference
     if (!u) return;
     std::unique_ptr<Lease> lease(static_cast<Lease*>(u->userdata));
     give_back(*lease);
@@ -107,7 +109,6 @@ struct ScratchScope::Impl
   std::vector<std::unique_ptr<Lease>> raw;  // Span leases
 
   std::unique_ptr<Lease> lease(std::size_t bytes)
-
   {
     auto l = std::make_unique<Lease>();
     l->arena = arena;
@@ -159,22 +160,16 @@ cv::Mat ScratchScope::mat(int rows, int cols, int type)
   m.allocator = PoolMatAllocator::instance();
   pending = lease.get();
   try
-
-
   {
     m.create(rows, cols, type);
   }
   catch (...)
-
-
   {
     pending = nullptr;
     give_back(*lease);
     throw;
   }
   if (!m.u || m.u->currAllocator != PoolMatAllocator::instance())
-
-
   {
     pending = nullptr;
     give_back(*lease);

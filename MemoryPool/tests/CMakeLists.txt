@@ -20,3 +20,7 @@ target_link_libraries(compile_fail_bool PRIVATE MemoryPool)
 add_test(NAME CompileFail.MemoryPoolBool
   COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target compile_fail_bool)
 set_tests_properties(CompileFail.MemoryPoolBool PROPERTIES WILL_FAIL TRUE)
+
+install(TARGETS MemoryPool_tests MemoryPool_heap_tests
+  DESTINATION tests/bin
+)
