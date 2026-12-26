@@ -24,7 +24,8 @@ public:
         cv::Mat a = scope.mat(rows1, cols1, type1);
         cv::Mat b = scope.mat(rows2, cols2, type2);
         cv::Mat c = scope.mat(rows3, cols3, type3);
-        // ... results that leave process() must be copies (clone()).
+        // ... anything that leaves process() is a copy, or goes into a Mat
+        // that the caller supplies.
     }  // every buffer goes back to the pool here
 
 private:
@@ -37,6 +38,21 @@ on a thread allocates on that thread; later calls find the buffers already there
 Objects may be created on one thread and moved to or used on another.
 
 `pool.reserve({...})` is also available, to allocate ahead of the first scope.
+
+## Outputs
+
+A result that another stage reads can be borrowed by the caller instead of being
+allocated on every call:
+
+```cpp
+ScratchScope scope(*pool, {pixels * CV_ELEM_SIZE(CV_32FC3)});
+cv::Mat normalized = scope.mat(rows, cols, CV_32FC3);
+normalizer.process(input, normalized);  // reused: size and type already match
+// use `normalized` here
+```
+
+`Pipeline` in `Examples/demo/demo.cpp` gives each output a scope that lasts only
+as long as something reads it.
 
 ## Sizing
 
@@ -87,7 +103,8 @@ Needs CMake, a C++17 compiler and OpenCV (`libopencv-dev`). GoogleTest is in `de
 
 ```bash
 cmake --preset default && cmake --build build -j && ctest --preset default
-./build/bin/Release/demo
+./build/bin/Release/demo -m p -l 1000   # pool mode
+./build/bin/Release/demo -m m -l 1000   # member mode
 ```
 
 The `debug`, `asan` and `tsan` presets build into their own directories.
