@@ -1,0 +1,2 @@
+#include "MemoryPool.h"
+memorypool::MemoryPool<bool> pool;

@@ -1,123 +1,92 @@
 #include "Examples.h"
-#include "MemoryPool/MemoryPool.h"
-#include "MemoryPool/ScratchScope.h"
 
-#include <cstring>
-#include <algorithm>
 #include <opencv2/imgproc.hpp>
 
-namespace memorypool {
+namespace examples {
 
-FrameEnhancer::FrameEnhancer(MemoryPool<std::byte>* pool)
-    : pool_(pool) {
+using memorypool::ScratchScope;
+
+namespace {
+std::size_t bytes_of(const cv::Mat& m) { return m.total() * m.elemSize(); }
+}  // namespace
+
+// ---- FrameEnhancer ---------------------------------------------------------
+
+void FrameEnhancer::run(const cv::Mat& input, cv::Mat& bright, cv::Mat& contrast,
+                        cv::Mat& out) const {
+    input.convertTo(bright, CV_8U, 1.0, 20.0);
+    input.convertTo(contrast, CV_8U, 1.2);
+    cv::addWeighted(bright, 0.5, contrast, 0.5, 0.0, out);
+}
+
+cv::Mat FrameEnhancer::process(const cv::Mat& input) const {
+    cv::Mat out;
     if (!pool_) {
-        bright_buffer_ = cv::Mat(HEIGHT, WIDTH, CV_8UC3);
-        contrast_buffer_ = cv::Mat(HEIGHT, WIDTH, CV_8UC3);
+        run(input, bright_, contrast_, out);
+        return out;
     }
+    const std::size_t n = bytes_of(input);
+    ScratchScope scope(*pool_, {n, n});
+    cv::Mat bright = scope.mat(input.rows, input.cols, input.type());
+    cv::Mat contrast = scope.mat(input.rows, input.cols, input.type());
+    run(input, bright, contrast, out);
+    return out;
 }
 
-cv::Mat FrameEnhancer::process(const cv::Mat& input) {
-    if (pool_) {
-        ScratchScope scope(pool_);
-        auto bright = scope.get_mat_8uc3(HEIGHT, WIDTH);
-        auto contrast = scope.get_mat_8uc3(HEIGHT, WIDTH);
-        
-        // Simple enhancement: increase brightness
-        cv::Mat output = bright.clone();
-        for (int i = 0; i < output.rows; ++i) {
-            for (int j = 0; j < output.cols; ++j) {
-                cv::Vec3b pixel = output.at<cv::Vec3b>(i, j);
-                pixel[0] = std::min(255, (int)pixel[0] + 20);
-                pixel[1] = std::min(255, (int)pixel[1] + 20);
-                pixel[2] = std::min(255, (int)pixel[2] + 20);
-                output.at<cv::Vec3b>(i, j) = pixel;
-            }
-        }
-        return output;
-    } else {
-        // Use pre-allocated members
-        cv::Mat output = input.clone();
-        for (int i = 0; i < output.rows; ++i) {
-            for (int j = 0; j < output.cols; ++j) {
-                cv::Vec3b pixel = output.at<cv::Vec3b>(i, j);
-                pixel[0] = std::min(255, (int)pixel[0] + 20);
-                pixel[1] = std::min(255, (int)pixel[1] + 20);
-                pixel[2] = std::min(255, (int)pixel[2] + 20);
-                output.at<cv::Vec3b>(i, j) = pixel;
-            }
-        }
-        return output;
-    }
+std::size_t FrameEnhancer::member_bytes() const { return bytes_of(bright_) + bytes_of(contrast_); }
+
+// ---- Normalizer ------------------------------------------------------------
+
+void Normalizer::run(const cv::Mat& input, cv::Mat& scaled, cv::Mat& out) const {
+    input.convertTo(scaled, CV_32FC3, 1.0 / 255.0);
+    cv::subtract(scaled, cv::Scalar(0.5, 0.5, 0.5), out);
 }
 
-Normalizer::Normalizer(MemoryPool<std::byte>* pool)
-    : pool_(pool) {
+cv::Mat Normalizer::process(const cv::Mat& input) const {
+    cv::Mat out;
     if (!pool_) {
-        normalized_buffer_ = cv::Mat(HEIGHT, WIDTH, CV_32FC3);
+        run(input, scaled_, out);
+        return out;
     }
+    ScratchScope scope(*pool_, {input.total() * CV_ELEM_SIZE(CV_32FC3)});
+    cv::Mat scaled = scope.mat(input.rows, input.cols, CV_32FC3);
+    run(input, scaled, out);
+    return out;
 }
 
-cv::Mat Normalizer::process(const cv::Mat& input) {
-    if (pool_) {
-        ScratchScope scope(pool_);
-        auto normalized = scope.get_mat_32fc3(HEIGHT, WIDTH);
-        
-        // Simple normalization: convert to float and normalize to [0, 1]
-        cv::Mat output = normalized.clone();
-        input.convertTo(output, CV_32FC3, 1.0 / 255.0);
-        return output;
-    } else {
-        // Use pre-allocated member
-        input.convertTo(normalized_buffer_, CV_32FC3, 1.0 / 255.0);
-        return normalized_buffer_.clone();
-    }
-}
+std::size_t Normalizer::member_bytes() const { return bytes_of(scaled_); }
 
-MotionScorer::MotionScorer(MemoryPool<std::byte>* pool)
-    : pool_(pool) {
-    if (!pool_) {
-        accumulator_ = cv::Mat(HEIGHT, WIDTH, CV_32FC1, cv::Scalar(0));
-    }
+// ---- MotionScorer ----------------------------------------------------------
+
+void MotionScorer::run(const cv::Mat& frame, cv::Mat& gray, cv::Mat& previous_gray, cv::Mat& diff,
+                       cv::Mat& score) const {
+    cv::cvtColor(frame, gray, cv::COLOR_BGR2GRAY);
+    cv::cvtColor(previous_.empty() ? frame : previous_, previous_gray, cv::COLOR_BGR2GRAY);
+    cv::absdiff(gray, previous_gray, diff);
+    diff.convertTo(score, CV_32FC1);
 }
 
 cv::Mat MotionScorer::process(const cv::Mat& frame) {
-    if (pool_) {
-        ScratchScope scope(pool_);
-        auto accumulator = scope.get_mat_32fc1(HEIGHT, WIDTH);
-        
-        // Zero the accumulator
-        accumulator.setTo(cv::Scalar(0));
-        
-        if (!previous_frame_.empty()) {
-            // Simple motion scoring: sum of absolute differences
-            cv::Mat gray, prev_gray;
-            cv::cvtColor(frame, gray, cv::COLOR_BGR2GRAY);
-            cv::cvtColor(previous_frame_, prev_gray, cv::COLOR_BGR2GRAY);
-            
-            cv::Mat diff;
-            cv::absdiff(gray, prev_gray, diff);
-            diff.convertTo(accumulator, CV_32FC1);
-        }
-        
-        previous_frame_ = frame.clone();
-        return accumulator.clone();
+    cv::Mat out;
+    if (!pool_) {
+        run(frame, gray_, previous_gray_, diff_, score_);
+        out = score_.clone();
     } else {
-        // Use pre-allocated member
-        accumulator_.setTo(cv::Scalar(0));
-        
-        if (!previous_frame_.empty()) {
-            cv::Mat gray, prev_gray;
-            cv::cvtColor(frame, gray, cv::COLOR_BGR2GRAY);
-            cv::cvtColor(previous_frame_, prev_gray, cv::COLOR_BGR2GRAY);
-            
-            cv::Mat diff;
-            cv::absdiff(gray, prev_gray, diff);
-            diff.convertTo(accumulator_, CV_32FC1);
-        }
-        
-        previous_frame_ = frame.clone();
-        return accumulator_.clone();
+        const std::size_t n = frame.total();
+        ScratchScope scope(*pool_, {n, n, n, n * sizeof(float)});
+        cv::Mat gray = scope.mat(frame.rows, frame.cols, CV_8UC1);
+        cv::Mat previous_gray = scope.mat(frame.rows, frame.cols, CV_8UC1);
+        cv::Mat diff = scope.mat(frame.rows, frame.cols, CV_8UC1);
+        cv::Mat score = scope.mat(frame.rows, frame.cols, CV_32FC1);
+        run(frame, gray, previous_gray, diff, score);
+        out = score.clone();  // results that leave process() are copies
     }
+    frame.copyTo(previous_);
+    return out;
 }
 
-}  // namespace memorypool
+std::size_t MotionScorer::member_bytes() const {
+    return bytes_of(gray_) + bytes_of(previous_gray_) + bytes_of(diff_) + bytes_of(score_);
+}
+
+}  // namespace examples

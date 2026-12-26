@@ -1,47 +1,47 @@
 #pragma once
 
-#include <memory>
 #include <cstddef>
+#include <limits>
+#include <memory>
+#include <new>
+#include <utility>
+
+#include "MemoryPool/MemoryBackend.h"
 
 namespace memorypool {
 
-class MemoryBackend;
-
+/// std::allocator that takes 64-byte aligned memory from a MemoryBackend.
+/// It shares ownership of the backend, so a block can outlive its pool.
 template <typename T>
 class BackendAllocator {
 public:
     using value_type = T;
-    using size_type = std::size_t;
-    using difference_type = std::ptrdiff_t;
-    using propagate_on_container_move_assignment = std::true_type;
-    using is_always_equal = std::false_type;
+    static constexpr std::size_t alignment = 64;
 
-    static constexpr size_t alignment = 64;
-
-    explicit BackendAllocator(MemoryBackend* backend) noexcept : backend_(backend) {}
-
+    explicit BackendAllocator(std::shared_ptr<MemoryBackend> backend) noexcept
+        : backend_(std::move(backend)) {}
     template <typename U>
-    BackendAllocator(const BackendAllocator<U>& other) noexcept
-        : backend_(other.backend_) {}
+    BackendAllocator(const BackendAllocator<U>& other) noexcept : backend_(other.backend()) {}
 
-    T* allocate(size_t n);
-    void deallocate(T* p, size_t n) noexcept;
-
-    template <typename U>
-    bool operator==(const BackendAllocator<U>& other) const noexcept {
-        return backend_ == other.backend_;
+    T* allocate(std::size_t n) {
+        if (n > std::numeric_limits<std::size_t>::max() / sizeof(T)) throw std::bad_alloc();
+        return static_cast<T*>(backend_->allocate(n * sizeof(T), alignment));
     }
+    void deallocate(T* p, std::size_t n) noexcept { backend_->deallocate(p, n * sizeof(T)); }
 
-    template <typename U>
-    bool operator!=(const BackendAllocator<U>& other) const noexcept {
-        return backend_ != other.backend_;
-    }
+    const std::shared_ptr<MemoryBackend>& backend() const noexcept { return backend_; }
 
 private:
-    template <typename U>
-    friend class BackendAllocator;
-
-    MemoryBackend* backend_;
+    std::shared_ptr<MemoryBackend> backend_;
 };
+
+template <typename T, typename U>
+bool operator==(const BackendAllocator<T>& a, const BackendAllocator<U>& b) noexcept {
+    return a.backend() == b.backend();
+}
+template <typename T, typename U>
+bool operator!=(const BackendAllocator<T>& a, const BackendAllocator<U>& b) noexcept {
+    return !(a == b);
+}
 
 }  // namespace memorypool

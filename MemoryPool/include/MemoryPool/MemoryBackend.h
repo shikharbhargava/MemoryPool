@@ -1,43 +1,38 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
-#include <cstdint>
 
 namespace memorypool {
 
+/// Source of all block memory. allocate()/deallocate() may be called from any thread.
 class MemoryBackend {
 public:
     virtual ~MemoryBackend() = default;
-
-    virtual void* allocate(size_t bytes, size_t alignment) = 0;
-    virtual void deallocate(void* ptr, size_t bytes) noexcept = 0;
-
-    virtual uintptr_t fence(uintptr_t queue) { return 0; }
+    virtual void* allocate(std::size_t bytes, std::size_t alignment) = 0;
+    virtual void deallocate(void* ptr, std::size_t bytes) noexcept = 0;
 };
 
 class HostBackend : public MemoryBackend {
 public:
-    void* allocate(size_t bytes, size_t alignment) override;
-    void deallocate(void* ptr, size_t bytes) noexcept override;
+    void* allocate(std::size_t bytes, std::size_t alignment) override;
+    void deallocate(void* ptr, std::size_t bytes) noexcept override;
 };
 
-class FakeBackend : public MemoryBackend {
+/// Host memory with counters, for tests.
+class FakeBackend : public HostBackend {
 public:
-    struct Stats {
-        size_t allocations = 0;
-        size_t deallocations = 0;
-        size_t bytes_allocated = 0;
-        size_t bytes_deallocated = 0;
-    };
+    void* allocate(std::size_t bytes, std::size_t alignment) override;
+    void deallocate(void* ptr, std::size_t bytes) noexcept override;
 
-    void* allocate(size_t bytes, size_t alignment) override;
-    void deallocate(void* ptr, size_t bytes) noexcept override;
-
-    Stats stats() const noexcept;
-    void reset_stats() noexcept;
+    std::size_t allocations() const noexcept { return allocations_; }
+    std::size_t deallocations() const noexcept { return deallocations_; }
+    std::size_t bytes_live() const noexcept { return bytes_live_; }
 
 private:
-    mutable Stats stats_;
+    std::atomic<std::size_t> allocations_{0};
+    std::atomic<std::size_t> deallocations_{0};
+    std::atomic<std::size_t> bytes_live_{0};
 };
 
 }  // namespace memorypool

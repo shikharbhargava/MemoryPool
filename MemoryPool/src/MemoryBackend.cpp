@@ -1,71 +1,34 @@
 #include "MemoryPool/MemoryBackend.h"
 
 #include <cstdlib>
-#include <cstring>
+#include <limits>
+#include <new>
 #include <stdexcept>
 
 namespace memorypool {
 
-void* HostBackend::allocate(size_t bytes, size_t alignment) {
-    if (bytes == 0) {
-        throw std::invalid_argument("Cannot allocate zero bytes");
-    }
-    if (alignment & (alignment - 1)) {
-        throw std::invalid_argument("Alignment must be a power of 2");
-    }
-
-    // aligned_alloc requires size to be a multiple of alignment
-    size_t aligned_bytes = ((bytes + alignment - 1) / alignment) * alignment;
-
-    void* ptr = aligned_alloc(alignment, aligned_bytes);
-    if (!ptr) {
-        throw std::bad_alloc();
-    }
+void* HostBackend::allocate(std::size_t bytes, std::size_t alignment) {
+    if (bytes == 0 || alignment == 0 || (alignment & (alignment - 1)) != 0)
+        throw std::invalid_argument("bad allocation size or alignment");
+    if (bytes > std::numeric_limits<std::size_t>::max() - alignment) throw std::bad_alloc();
+    void* ptr = std::aligned_alloc(alignment, (bytes + alignment - 1) / alignment * alignment);
+    if (!ptr) throw std::bad_alloc();
     return ptr;
 }
 
-void HostBackend::deallocate(void* ptr, size_t bytes) noexcept {
-    (void)bytes;  // unused
-    if (ptr) {
-        free(ptr);
-    }
-}
+void HostBackend::deallocate(void* ptr, std::size_t) noexcept { std::free(ptr); }
 
-void* FakeBackend::allocate(size_t bytes, size_t alignment) {
-    if (bytes == 0) {
-        throw std::invalid_argument("Cannot allocate zero bytes");
-    }
-    if (alignment & (alignment - 1)) {
-        throw std::invalid_argument("Alignment must be a power of 2");
-    }
-
-    // aligned_alloc requires size to be a multiple of alignment
-    size_t aligned_bytes = ((bytes + alignment - 1) / alignment) * alignment;
-
-    void* ptr = aligned_alloc(alignment, aligned_bytes);
-    if (!ptr) {
-        throw std::bad_alloc();
-    }
-
-    stats_.allocations++;
-    stats_.bytes_allocated += bytes;
+void* FakeBackend::allocate(std::size_t bytes, std::size_t alignment) {
+    void* ptr = HostBackend::allocate(bytes, alignment);
+    ++allocations_;
+    bytes_live_ += bytes;
     return ptr;
 }
 
-void FakeBackend::deallocate(void* ptr, size_t bytes) noexcept {
-    if (ptr) {
-        free(ptr);
-        stats_.deallocations++;
-        stats_.bytes_deallocated += bytes;
-    }
-}
-
-FakeBackend::Stats FakeBackend::stats() const noexcept {
-    return stats_;
-}
-
-void FakeBackend::reset_stats() noexcept {
-    stats_ = Stats();
+void FakeBackend::deallocate(void* ptr, std::size_t bytes) noexcept {
+    ++deallocations_;
+    bytes_live_ -= bytes;
+    HostBackend::deallocate(ptr, bytes);
 }
 
 }  // namespace memorypool

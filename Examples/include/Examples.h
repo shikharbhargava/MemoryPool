@@ -1,61 +1,53 @@
 #pragma once
 
+#include <cstddef>
+
 #include <opencv2/core.hpp>
-#include <memory>
 
-namespace memorypool {
+#include "MemoryPool.h"
 
-template <typename T>
-class MemoryPool;
-class ScratchScope;
+namespace examples {
+
+// Each class works either with mutable members (pool == nullptr) or with the
+// pool. Both paths run the same processing code. The classes are movable and
+// hold no once_flag: every call declares its sizes on the calling thread.
 
 class FrameEnhancer {
 public:
-    explicit FrameEnhancer(MemoryPool<std::byte>* pool = nullptr);
-
-    cv::Mat process(const cv::Mat& input);
-
-    static constexpr int WIDTH = 1920;
-    static constexpr int HEIGHT = 1080;
-    static constexpr int CHANNELS = 3;
-    static constexpr size_t BUFFER_SIZE = WIDTH * HEIGHT * CHANNELS;  // per variant
+    explicit FrameEnhancer(memorypool::MemoryPool<std::byte>* pool = nullptr) : pool_(pool) {}
+    cv::Mat process(const cv::Mat& input) const;  ///< CV_8UC3 in and out
+    std::size_t member_bytes() const;
 
 private:
-    MemoryPool<std::byte>* pool_;
-    cv::Mat bright_buffer_;
-    cv::Mat contrast_buffer_;
+    void run(const cv::Mat& input, cv::Mat& bright, cv::Mat& contrast, cv::Mat& out) const;
+    memorypool::MemoryPool<std::byte>* pool_;
+    mutable cv::Mat bright_, contrast_;
 };
 
 class Normalizer {
 public:
-    explicit Normalizer(MemoryPool<std::byte>* pool = nullptr);
-
-    cv::Mat process(const cv::Mat& input);
-
-    static constexpr int WIDTH = 1280;
-    static constexpr int HEIGHT = 720;
-    static constexpr int CHANNELS = 3;
-    static constexpr size_t BUFFER_SIZE = WIDTH * HEIGHT * CHANNELS * sizeof(float);
+    explicit Normalizer(memorypool::MemoryPool<std::byte>* pool = nullptr) : pool_(pool) {}
+    cv::Mat process(const cv::Mat& input) const;  ///< CV_8UC3 in, CV_32FC3 out
+    std::size_t member_bytes() const;
 
 private:
-    MemoryPool<std::byte>* pool_;
-    cv::Mat normalized_buffer_;
+    void run(const cv::Mat& input, cv::Mat& scaled, cv::Mat& out) const;
+    memorypool::MemoryPool<std::byte>* pool_;
+    mutable cv::Mat scaled_;
 };
 
 class MotionScorer {
 public:
-    explicit MotionScorer(MemoryPool<std::byte>* pool = nullptr);
-
-    cv::Mat process(const cv::Mat& frame);
-
-    static constexpr int WIDTH = 1920;
-    static constexpr int HEIGHT = 1080;
-    static constexpr size_t BUFFER_SIZE = WIDTH * HEIGHT * sizeof(float);
+    explicit MotionScorer(memorypool::MemoryPool<std::byte>* pool = nullptr) : pool_(pool) {}
+    cv::Mat process(const cv::Mat& frame);  ///< CV_8UC3 in, CV_32FC1 out
+    std::size_t member_bytes() const;
 
 private:
-    MemoryPool<std::byte>* pool_;
-    cv::Mat previous_frame_;
-    cv::Mat accumulator_;
+    void run(const cv::Mat& frame, cv::Mat& gray, cv::Mat& previous_gray, cv::Mat& diff,
+             cv::Mat& score) const;
+    memorypool::MemoryPool<std::byte>* pool_;
+    cv::Mat previous_;  // persistent state: stays a member
+    mutable cv::Mat gray_, previous_gray_, diff_, score_;
 };
 
-}  // namespace memorypool
+}  // namespace examples

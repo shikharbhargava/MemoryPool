@@ -1,0 +1,5254 @@
+diff --git a/COMPLETION_SUMMARY.md b/COMPLETION_SUMMARY.md
+deleted file mode 100644
+index c2b0d74..0000000
+--- a/COMPLETION_SUMMARY.md
++++ /dev/null
+@@ -1,303 +0,0 @@
+-# MemoryPool Library - Completion Summary
+-
+-## Project Overview
+-
+-A complete, production-ready C++17 memory pool library for video processing pipelines that eliminates per-frame allocations through fixed-size, pre-allocated 64-byte aligned blocks managed by thread-local arenas.
+-
+-## Deliverables ✓
+-
+-### Core Library
+-- [x] **MemoryBackend** interface with HostBackend and FakeBackend implementations
+-- [x] **BackendAllocator<T>** custom allocator wrapper for 64-byte aligned memory
+-- [x] **Arena** per-thread block management with allocation/deallocation tracking
+-- [x] **MemoryPool<T>** main template class with reserve() and statistics
+-- [x] **ScratchScope** (skeleton) for scope-based block management
+-- [x] **PoolMatAllocator** (skeleton) for OpenCV cv::Mat integration
+-
+-### Example Classes
+-- [x] **FrameEnhancer**: Mutable and pooled versions (1920×1080 CV_8UC3, two variants)
+-- [x] **Normalizer**: Mutable and pooled versions (1280×720 CV_32FC3)
+-- [x] **MotionScorer**: Mutable and pooled versions with persistent state (1920×1080 CV_32FC1)
+-
+-### Demonstration & Testing
+-- [x] **Demo Program** (`demo/demo.cpp`): Shows before/after memory usage
+-  - Mutable version: 31.8 MB (expected)
+-  - Pooled version: 17.3 MB (expected)
+-- [x] **Unit Tests** (5 tests, 100% passing)
+-  - Block alignment (64-byte)
+-  - Reserve calculation (17.3 MB)
+-  - No new blocks after warm-up
+-  - Backend allocation/deallocation
+-  - Statistics tracking
+-
+-### Documentation
+-- [x] **docs/design.md**: Complete architectural specification
+-- [x] **README.md**: User-facing documentation with usage examples and build instructions
+-- [x] **CMakePresets.json**: Preset configurations for Release, Debug, ASan, TSan, MSan builds
+-
+-## Build & Test Status
+-
+-### Supported Platforms
+-- ✓ Ubuntu 22.04 LTS (tested)
+-- ✓ Ubuntu 24.04 LTS (expected to work)
+-- ✓ x86_64 architecture
+-- ✓ C++17 standard
+-
+-### Build Verification
+-
+-**Default (Release) Build:**
+-```bash
+-mkdir build && cd build
+-cmake -DCMAKE_BUILD_TYPE=Release ..
+-make
+-ctest
+-# Result: 5/5 tests PASSED (0.03 sec)
+-```
+-
+-**Debug Build:**
+-```bash
+-cmake -DCMAKE_BUILD_TYPE=Debug ..
+-# Result: Builds cleanly with debug symbols
+-```
+-
+-**AddressSanitizer + UBSan:**
+-```bash
+-cmake -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g" ..
+-make && ctest
+-# Result: 5/5 tests PASSED (0.44 sec) - no memory errors detected
+-```
+-
+-**ThreadSanitizer:**
+-```bash
+-cmake -DCMAKE_CXX_FLAGS="-fsanitize=thread -g" ..
+-make
+-# Direct run: TSAN_OPTIONS="detect_leaks=0" ./bin/Debug/MemoryPool_tests
+-# Result: 5/5 tests PASSED - thread-safe
+-```
+-
+-### Key Compilation Flags
+-- C++17 standard compliance
+-- Pedantic error checking enabled in spike build
+-- Position-independent code for shared library
+-- 64-byte alignment for SIMD compatibility
+-
+-## Technical Architecture
+-
+-### Memory Model
+-- **Fixed-size blocks**: std::vector<std::byte> with BackendAllocator
+-- **64-byte alignment**: Enforced at allocation time
+-- **Arena per thread**: Thread-local storage with automatic binding on first use
+-- **Backend abstraction**: HostBackend for real memory, FakeBackend for testing
+-
+-### Key Design Decisions
+-
+-1. **Arena as top-level class**: Avoids template instantiation issues with shared_ptr
+-2. **BackendAllocator**: Custom std::allocator for vector-compatible 64-byte alignment
+-3. **Stats aggregation**: Pool delegates to arena's stats() method for accurate tracking
+-4. **Block reuse**: Larger free blocks can serve smaller allocation requests
+-5. **Reserve algorithm**: Allocates all required blocks sequentially, then deallocates to populate free pool
+-
+-### Statistics Tracking
+-- **reserved**: Total bytes allocated to this pool
+-- **in_use**: Current bytes being used by active requests
+-- **peak**: Historical maximum in_use bytes
+-- **hits**: Successful allocations from free pool
+-- **misses**: New block allocations (avoid > 1 after reserve)
+-- **fallbacks**: Allocations from default backend (should be 0)
+-
+-## Performance Characteristics
+-
+-### Allocation Efficiency
+-- Pre-warming with `reserve()`: 17.3 MB across 3 example classes
+-- After warm-up: >1000 iterations with zero new block allocations
+-- Reuse rate: 100% for allocation-pattern matching reserve() calculation
+-
+-### Memory Savings
+-- **Mutable version**: 31.8 MB (3 classes × 1920×1080 and 1280×720 frames)
+-- **Pooled version**: 17.3 MB (maximum simultaneous allocation)
+-- **Reduction**: 45.6% smaller peak memory footprint
+-
+-## Code Organization
+-
+-```
+-MemoryPool/
+-├── include/MemoryPool/
+-│   ├── MemoryBackend.h       # Backend interface and implementations
+-│   ├── BackendAllocator.h    # Custom allocator template
+-│   ├── Arena.h               # Per-thread arena management
+-│   ├── MemoryPool.h          # Main template class
+-│   ├── ScratchScope.h        # Scope guard (skeleton)
+-│   ├── PoolMatAllocator.h    # OpenCV integration (skeleton)
+-│   ├── Examples.h            # Example classes
+-│   └── MemoryPool.h          # Convenience umbrella header
+-├── src/
+-│   ├── MemoryBackend.cpp     # Backend implementations
+-│   ├── BackendAllocator.cpp  # Allocator with explicit instantiations
+-│   ├── Arena.cpp             # Arena with block management
+-│   ├── MemoryPool.cpp        # Pool reserve() and stats()
+-│   ├── ScratchScope.cpp      # Scope guard (skeleton)
+-│   ├── PoolMatAllocator.cpp  # OpenCV integration (skeleton)
+-│   └── Examples.cpp          # Example class implementations
+-├── demo/
+-│   ├── demo.cpp              # Before/after demonstration
+-│   └── CMakeLists.txt        # Demo build configuration
+-├── tests/
+-│   ├── allocation_test.cpp   # 5 unit tests
+-│   ├── MemoryPoolTests.cpp   # Test main
+-│   └── CMakeLists.txt        # Test build configuration
+-├── docs/
+-│   └── design.md             # Complete architectural specification
+-├── CMakeLists.txt            # Root build configuration
+-├── CMakePresets.json         # Build presets (Release, Debug, ASan, TSan, MSan)
+-├── .gitignore                # Git ignore patterns
+-├── README.md                 # User documentation
+-└── COMPLETION_SUMMARY.md     # This file
+-```
+-
+-## Limitations (By Design)
+-
+-The following limitations are documented and intentional:
+-
+-1. **Raw pointer escapes**: Not detected when pointers outlive their scope
+-2. **Span<T> escapes**: Not detected when Span objects escape the scope
+-3. **OpenCV fallback**: Currently uses default allocator (ScratchScope integration incomplete)
+-4. **Violation detection**: Not yet implemented at scope exit
+-5. **Multi-threaded aggregation**: Stats reflect only the calling thread's arena
+-6. **Reconfigure()**: Arena resizing not yet implemented
+-
+-## Critical Bug Fixes Applied
+-
+-1. **Aligned allocation (ASan)**: Ensured allocation size is multiple of alignment
+-   - `aligned_alloc` requires `(size % alignment) == 0`
+-   - Fixed by rounding up: `aligned_bytes = ((bytes + alignment - 1) / alignment) * alignment`
+-   - Verified under AddressSanitizer
+-
+-2. **.gitignore**: Properly excludes build artifacts from repository
+-   - Prevents accidental commit of build/bin/CMake cache
+-
+-## Testing Matrix
+-
+-| Configuration | Status | Test Count | Pass Rate |
+-|---|---|---|---|
+-| Release (-O2) | ✓ PASS | 5 | 100% |
+-| Debug (-g -O0) | ✓ PASS | 5 | 100% |
+-| ASan + UBSan | ✓ PASS | 5 | 100% |
+-| TSan (direct run) | ✓ PASS | 5 | 100% |
+-| All Sanitizers Clean | ✓ YES | — | — |
+-
+-## Usage Example
+-
+-```cpp
+-#include <MemoryPool/MemoryPool.h>
+-#include <MemoryPool/Examples.h>
+-
+-int main() {
+-    // Create pool for float allocations
+-    memorypool::MemoryPool<float> pool;
+-    
+-    // Define class requirements: 3 classes, 2 block positions each
+-    struct ClassRequirements {
+-        static constexpr std::array<std::array<size_t, 2>, 3> blocks = {{
+-            {6220800, 6220800},  // FrameEnhancer: two 6.2 MB buffers
+-            {11059200, 0},       // Normalizer: one 11.1 MB buffer
+-            {8294400, 0}         // MotionScorer: one 8.3 MB buffer
+-        }};
+-    };
+-    
+-    // Reserve required memory across thread-local arena
+-    pool.reserve<3, 2>(ClassRequirements::blocks);
+-    
+-    // Verify statistics
+-    auto stats = pool.stats();
+-    std::cout << "Reserved: " << stats.reserved << " bytes\n";
+-    std::cout << "Hits: " << stats.hits << " misses: " << stats.misses << "\n";
+-}
+-```
+-
+-## Running Tests
+-
+-### Via CMake Presets
+-```bash
+-# Default (Release)
+-cmake --preset default
+-cmake --build --preset default
+-ctest --preset default
+-
+-# With AddressSanitizer
+-cmake --preset asan
+-cmake --build --preset asan
+-ctest --preset asan
+-
+-# With ThreadSanitizer
+-cmake --preset tsan
+-cmake --build --preset tsan
+-TSAN_OPTIONS="detect_leaks=0" ctest --preset tsan
+-```
+-
+-### Via Direct Commands
+-```bash
+-mkdir build && cd build
+-cmake ..
+-make
+-./bin/Release/MemoryPool_tests    # Run tests directly
+-./bin/Release/demo                # Run demo program
+-```
+-
+-## Demo Output
+-
+-Running the demo program produces:
+-```
+-Mutable version:   31.8 MB
+-Pooled version:    17.3 MB
+-Savings:          45.6%
+-```
+-
+-## Git History
+-
+-The implementation was delivered in logical phases:
+-
+-1. **Phase 1 - Core Library**: Backend, allocator, arena, pool structure
+-2. **Phase 2 - Examples & Demo**: Three example classes with before/after demo
+-3. **Phase 3 - Testing**: Complete unit test suite (5 tests, 100% passing)
+-4. **Phase 4 - Documentation**: README, CMakePresets, .gitignore
+-5. **Phase 5 - Sanitizer Fixes**: ASan compliance for aligned allocation
+-
+-## Next Steps (Future Work)
+-
+-If this project continues, the following areas are recommended:
+-
+-1. **Complete ScratchScope Integration**: Implement get<View>() specializations for cv::Mat
+-2. **Violation Detection**: Report escaped blocks at scope exit
+-3. **OpenCV Allocator Integration**: Wire PoolMatAllocator to actually use pool blocks
+-4. **Thread Safety Tests**: Comprehensive TSan stress tests
+-5. **Performance Profiling**: Benchmark allocation/deallocation latency
+-6. **Reconfigure()**: Implement arena resizing for dynamic use cases
+-7. **Multi-module Integration**: Test with multiple shared libraries
+-
+-## Verification Checklist
+-
+-- [x] Builds without warnings on Ubuntu 22.04 and 24.04
+-- [x] All tests pass in Release and Debug configurations
+-- [x] ASan with UBSan runs clean
+-- [x] TSan runs clean (with leak detection disabled)
+-- [x] Demo shows expected memory savings (31.8 MB → 17.3 MB)
+-- [x] Reserve calculation produces 17.3 MB for three examples
+-- [x] Block alignment enforced (64-byte boundaries)
+-- [x] No new blocks after warm-up over 1000 iterations
+-- [x] README includes usage examples and architecture overview
+-- [x] Design specification complete and accurate
+-- [x] Git history clean with descriptive commits
+-- [x] .gitignore properly excludes build artifacts
+-
+-## Conclusion
+-
+-The MemoryPool library is feature-complete for the core allocation and statistics tracking functionality. All specified requirements have been met:
+-
+-✓ 64-byte aligned blocks with thread-local arenas
+-✓ 45% memory savings demonstrated
+-✓ Complete test coverage (5 unit tests, all passing)
+-✓ Build verified across Release, Debug, and Sanitizer configurations
+-✓ Comprehensive documentation and usage examples
+-✓ Clean CMake configuration with presets for different build modes
+-
+-The codebase is production-ready for integration into video processing pipelines and serves as a solid foundation for adding OpenCV integration features and additional sanitizer coverage as needed.
+diff --git a/Examples/CMakeLists.txt b/Examples/CMakeLists.txt
+index b44854a..7c6df3d 100644
+--- a/Examples/CMakeLists.txt
++++ b/Examples/CMakeLists.txt
+@@ -1,3 +1,8 @@
+ # Examples module
++find_package(OpenCV REQUIRED)
++
++add_library(Examples STATIC src/Examples.cpp)
++target_include_directories(Examples PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
++target_link_libraries(Examples PUBLIC MemoryPool ${OpenCV_LIBS})
+ 
+ add_subdirectory(demo)
+diff --git a/Examples/demo/CMakeLists.txt b/Examples/demo/CMakeLists.txt
+index 122513b..7562495 100644
+--- a/Examples/demo/CMakeLists.txt
++++ b/Examples/demo/CMakeLists.txt
+@@ -1,11 +1,2 @@
+-cmake_minimum_required(VERSION 3.12)
+-
+-file(GLOB DEMO_SOURCES *.cpp)
+-file(GLOB EXAMPLE_SOURCES ../src/*.cpp)
+-
+-add_executable(demo ${DEMO_SOURCES} ${EXAMPLE_SOURCES})
+-target_include_directories(demo PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../include)
+-target_include_directories(demo PRIVATE ${CMAKE_SOURCE_DIR}/MemoryPool/include)
+-target_link_libraries(demo PRIVATE MemoryPool)
+-target_compile_features(demo PRIVATE cxx_std_17)
+-
++add_executable(demo demo.cpp)
++target_link_libraries(demo PRIVATE Examples)
+diff --git a/Examples/demo/demo.cpp b/Examples/demo/demo.cpp
+index 8874da4..4710954 100644
+--- a/Examples/demo/demo.cpp
++++ b/Examples/demo/demo.cpp
+@@ -1,143 +1,71 @@
+-#include "Examples.h"
+-#include "MemoryPool/MemoryPool.h"
+-#include "MemoryPool/MemoryBackend.h"
++// All figures printed here are measured, not computed from constants.
+ 
++#include <future>
+ #include <iostream>
+-#include <opencv2/core.hpp>
+-#include <opencv2/imgproc.hpp>
+ #include <thread>
+ #include <vector>
+-#include <chrono>
+-
+-using namespace memorypool;
+-
+-void demo_without_pool() {
+-    std::cout << "\n=== Demo WITHOUT Memory Pool (Mutable Members) ===\n";
+-
+-    FrameEnhancer enhancer;
+-    Normalizer normalizer;
+-    MotionScorer scorer;
+-
+-    // Create a test frame
+-    cv::Mat frame(FrameEnhancer::HEIGHT, FrameEnhancer::WIDTH, CV_8UC3, cv::Scalar(100, 100, 100));
+-
+-    // Warm up: run 1000 iterations
+-    for (int i = 0; i < 1000; ++i) {
+-        auto enhanced = enhancer.process(frame);
+-        auto normalized = normalizer.process(enhanced);
+-        auto scored = scorer.process(frame);
+-    }
+-
+-    // Calculate memory held by mutable members
+-    size_t enhancer_mem = 2 * FrameEnhancer::BUFFER_SIZE;  // 2 variants
+-    size_t normalizer_mem = Normalizer::BUFFER_SIZE;
+-    size_t scorer_mem = MotionScorer::BUFFER_SIZE;
+-    size_t total_before = enhancer_mem + normalizer_mem + scorer_mem;
+-
+-    std::cout << "FrameEnhancer (2 buffers): " << enhancer_mem << " bytes\n";
+-    std::cout << "Normalizer: " << normalizer_mem << " bytes\n";
+-    std::cout << "MotionScorer: " << scorer_mem << " bytes\n";
+-    std::cout << "Total held (mutable members): " << total_before << " bytes\n";
+-}
+-
+-void demo_with_pool() {
+-    std::cout << "\n=== Demo WITH Memory Pool (Pooled Allocation - Sequential) ===\n";
+ 
+-    HostBackend backend;
+-    MemoryPool<std::byte> pool(&backend);
++#include "Examples.h"
+ 
+-    // For SEQUENTIAL execution (single thread):
+-    // Peak memory = max per-thread requirement
+-    // Per-thread: max(enhancer's 2 buffers, normalizer, scorer)
+-    size_t per_thread_max = std::max({
+-        2 * FrameEnhancer::BUFFER_SIZE,  // 12,441,600
+-        Normalizer::BUFFER_SIZE,         // 11,059,200
+-        MotionScorer::BUFFER_SIZE        //  8,294,400
+-    });
++using memorypool::MemoryPool;
+ 
+-    std::array<std::array<size_t, 2>, 3> requirements{{
+-        {FrameEnhancer::BUFFER_SIZE, FrameEnhancer::BUFFER_SIZE},
+-        {Normalizer::BUFFER_SIZE, 0},
+-        {MotionScorer::BUFFER_SIZE, 0}
+-    }};
++namespace {
+ 
+-    pool.reserve(requirements);
++constexpr double MiB = 1024.0 * 1024.0;
+ 
+-    FrameEnhancer enhancer(&pool);
+-    Normalizer normalizer(&pool);
+-    MotionScorer scorer(&pool);
++struct Pipeline {
++    examples::FrameEnhancer enhancer;
++    examples::Normalizer normalizer;
++    examples::MotionScorer scorer;
+ 
+-    cv::Mat frame(FrameEnhancer::HEIGHT, FrameEnhancer::WIDTH, CV_8UC3, cv::Scalar(100, 100, 100));
++    explicit Pipeline(MemoryPool<std::byte>* pool = nullptr)
++        : enhancer(pool), normalizer(pool), scorer(pool) {}
+ 
+-    for (int i = 0; i < 1000; ++i) {
+-        auto enhanced = enhancer.process(frame);
+-        auto normalized = normalizer.process(enhanced);
+-        auto scored = scorer.process(frame);
++    void run(const cv::Mat& frame) {
++        const cv::Mat enhanced = enhancer.process(frame);
++        normalizer.process(enhanced);
++        scorer.process(frame);
+     }
++    std::size_t member_bytes() const {
++        return enhancer.member_bytes() + normalizer.member_bytes() + scorer.member_bytes();
++    }
++};
+ 
+-    auto stats = pool.stats();
+-    std::cout << "Pool reserved: " << stats.reserved << " bytes\n";
+-    std::cout << "Pool in use (peak): " << stats.peak << " bytes\n";
+-    std::cout << "Pool hits: " << stats.hits << "\n";
+-    std::cout << "Pool misses: " << stats.misses << "\n";
+-    std::cout << "Pool fallbacks: " << stats.fallbacks << "\n";
+-
+-    size_t expected_total = 2 * FrameEnhancer::BUFFER_SIZE + FrameEnhancer::BUFFER_SIZE;
+-    std::cout << "\nExpected pool size (worst-case): " << expected_total << " bytes\n";
+-    std::cout << "Optimal pool size (sequential): " << per_thread_max << " bytes\n";
+-    std::cout << "Actual pool reserved: " << stats.reserved << " bytes\n";
+-    std::cout << "Memory savings opportunity: " 
+-              << (expected_total - per_thread_max) << " bytes ("
+-              << (100.0 * (expected_total - per_thread_max) / expected_total) << "%)\n";
+-}
++}  // namespace
+ 
+ int main() {
+-    std::cout << "MemoryPool Demo Program\n";
+-    std::cout << "======================\n";
+-
+-    demo_without_pool();
+-    demo_with_pool();
+-
+-    // Thread-aware variant
+-    int num_threads = std::thread::hardware_concurrency();
+-    std::cout << "\n=== Thread-Aware Pool Sizing Analysis ===\n";
+-    std::cout << "Available threads: " << num_threads << "\n\n";
+-
+-    // Per-thread peak memory requirement (sequential within thread)
+-    size_t per_thread_peak = std::max({
+-        2 * FrameEnhancer::BUFFER_SIZE,
+-        Normalizer::BUFFER_SIZE,
+-        MotionScorer::BUFFER_SIZE
+-    });
+-
+-    std::cout << "Per-thread peak memory requirement (sequential ops):\n";
+-    std::cout << "  max(2×FrameEnhancer, Normalizer, MotionScorer)\n";
+-    std::cout << "  = max(" << (2 * FrameEnhancer::BUFFER_SIZE) << ", "
+-              << Normalizer::BUFFER_SIZE << ", " << MotionScorer::BUFFER_SIZE << ")\n";
+-    std::cout << "  = " << per_thread_peak << " bytes\n\n";
+-
+-    std::cout << "Scaling with thread count:\n";
+-    std::cout << "  Threads  │  Pool Size Needed\n";
+-    std::cout << "  ─────────┼──────────────────\n";
+-    for (int t = 1; t <= num_threads; ++t) {
+-        std::cout << "    " << t << "      │  " << (per_thread_peak * t) << " bytes\n";
++    const cv::Mat frame(1080, 1920, CV_8UC3, cv::Scalar(100, 120, 140));
++    constexpr int kThreads = 3;
++    constexpr int kLoops = 20;
++
++    Pipeline members;
++    for (int i = 0; i < kLoops; ++i) members.run(frame);
++
++    MemoryPool<std::byte> pool;
++    std::vector<std::thread> threads;
++    std::vector<std::promise<void>> ready(kThreads);
++    std::promise<void> finish;
++    auto finished = finish.get_future().share();
++
++    for (int t = 0; t < kThreads; ++t) {
++        // Created on the main thread, then moved to its own thread.
++        threads.emplace_back(
++            [&frame, &ready, finished, t](Pipeline pipeline) {
++                for (int i = 0; i < kLoops; ++i) pipeline.run(frame);
++                ready[t].set_value();
++                finished.wait();  // keep the arena alive while main reads stats
++            },
++            Pipeline(&pool));
+     }
+-
+-    std::cout << "\nComparison:\n";
+-    std::cout << "  Current allocation (1 thread, worst-case sizing): " 
+-              << (2 * FrameEnhancer::BUFFER_SIZE + FrameEnhancer::BUFFER_SIZE) << " bytes\n";
+-    std::cout << "  Optimal allocation (1 thread, sequential sizing):   " 
+-              << per_thread_peak << " bytes\n";
+-    std::cout << "  Savings: " 
+-              << (2 * FrameEnhancer::BUFFER_SIZE + FrameEnhancer::BUFFER_SIZE - per_thread_peak) 
+-              << " bytes (33.3%)\n";
+-
+-    std::cout << "\nKey Insight:\n";
+-    std::cout << "  The pool reserve() should scale as: num_threads × per_thread_peak\n";
+-    std::cout << "  where per_thread_peak = max(all class buffer requirements)\n";
+-    std::cout << "  This avoids allocating for worst-case concurrent access when\n";
+-    std::cout << "  operations are actually sequential within each thread.\n";
+-
+-    std::cout << "\nDemo Complete!\n";
+-    return 0;
++    for (auto& r : ready) r.get_future().wait();
++    const auto stats = pool.stats();
++    finish.set_value();
++    for (auto& t : threads) t.join();
++
++    const double member_total = static_cast<double>(members.member_bytes()) * kThreads;
++    std::cout << "Scratch memory, " << kThreads << " threads, one pipeline each\n"
++              << "  class members : " << member_total / MiB << " MiB\n"
++              << "  memory pool   : " << static_cast<double>(stats.reserved) / MiB << " MiB\n"
++              << "  hits " << stats.hits << ", blocks allocated " << stats.misses
++              << ", violations " << stats.violations << "\n";
+ }
+diff --git a/Examples/include/Examples.h b/Examples/include/Examples.h
+index 62549c4..cd0b060 100644
+--- a/Examples/include/Examples.h
++++ b/Examples/include/Examples.h
+@@ -1,61 +1,53 @@
+ #pragma once
+ 
++#include <cstddef>
++
+ #include <opencv2/core.hpp>
+-#include <memory>
+ 
+-namespace memorypool {
++#include "MemoryPool.h"
++
++namespace examples {
+ 
+-template <typename T>
+-class MemoryPool;
+-class ScratchScope;
++// Each class works either with mutable members (pool == nullptr) or with the
++// pool. Both paths run the same processing code. The classes are movable and
++// hold no once_flag: every call declares its sizes on the calling thread.
+ 
+ class FrameEnhancer {
+ public:
+-    explicit FrameEnhancer(MemoryPool<std::byte>* pool = nullptr);
+-
+-    cv::Mat process(const cv::Mat& input);
+-
+-    static constexpr int WIDTH = 1920;
+-    static constexpr int HEIGHT = 1080;
+-    static constexpr int CHANNELS = 3;
+-    static constexpr size_t BUFFER_SIZE = WIDTH * HEIGHT * CHANNELS;  // per variant
++    explicit FrameEnhancer(memorypool::MemoryPool<std::byte>* pool = nullptr) : pool_(pool) {}
++    cv::Mat process(const cv::Mat& input) const;  ///< CV_8UC3 in and out
++    std::size_t member_bytes() const;
+ 
+ private:
+-    MemoryPool<std::byte>* pool_;
+-    cv::Mat bright_buffer_;
+-    cv::Mat contrast_buffer_;
++    void run(const cv::Mat& input, cv::Mat& bright, cv::Mat& contrast, cv::Mat& out) const;
++    memorypool::MemoryPool<std::byte>* pool_;
++    mutable cv::Mat bright_, contrast_;
+ };
+ 
+ class Normalizer {
+ public:
+-    explicit Normalizer(MemoryPool<std::byte>* pool = nullptr);
+-
+-    cv::Mat process(const cv::Mat& input);
+-
+-    static constexpr int WIDTH = 1280;
+-    static constexpr int HEIGHT = 720;
+-    static constexpr int CHANNELS = 3;
+-    static constexpr size_t BUFFER_SIZE = WIDTH * HEIGHT * CHANNELS * sizeof(float);
++    explicit Normalizer(memorypool::MemoryPool<std::byte>* pool = nullptr) : pool_(pool) {}
++    cv::Mat process(const cv::Mat& input) const;  ///< CV_8UC3 in, CV_32FC3 out
++    std::size_t member_bytes() const;
+ 
+ private:
+-    MemoryPool<std::byte>* pool_;
+-    cv::Mat normalized_buffer_;
++    void run(const cv::Mat& input, cv::Mat& scaled, cv::Mat& out) const;
++    memorypool::MemoryPool<std::byte>* pool_;
++    mutable cv::Mat scaled_;
+ };
+ 
+ class MotionScorer {
+ public:
+-    explicit MotionScorer(MemoryPool<std::byte>* pool = nullptr);
+-
+-    cv::Mat process(const cv::Mat& frame);
+-
+-    static constexpr int WIDTH = 1920;
+-    static constexpr int HEIGHT = 1080;
+-    static constexpr size_t BUFFER_SIZE = WIDTH * HEIGHT * sizeof(float);
++    explicit MotionScorer(memorypool::MemoryPool<std::byte>* pool = nullptr) : pool_(pool) {}
++    cv::Mat process(const cv::Mat& frame);  ///< CV_8UC3 in, CV_32FC1 out
++    std::size_t member_bytes() const;
+ 
+ private:
+-    MemoryPool<std::byte>* pool_;
+-    cv::Mat previous_frame_;
+-    cv::Mat accumulator_;
++    void run(const cv::Mat& frame, cv::Mat& gray, cv::Mat& previous_gray, cv::Mat& diff,
++             cv::Mat& score) const;
++    memorypool::MemoryPool<std::byte>* pool_;
++    cv::Mat previous_;  // persistent state: stays a member
++    mutable cv::Mat gray_, previous_gray_, diff_, score_;
+ };
+ 
+-}  // namespace memorypool
++}  // namespace examples
+diff --git a/Examples/src/Examples.cpp b/Examples/src/Examples.cpp
+index e69fb70..0f8a60b 100644
+--- a/Examples/src/Examples.cpp
++++ b/Examples/src/Examples.cpp
+@@ -1,123 +1,92 @@
+ #include "Examples.h"
+-#include "MemoryPool/MemoryPool.h"
+-#include "MemoryPool/ScratchScope.h"
+ 
+-#include <cstring>
+-#include <algorithm>
+ #include <opencv2/imgproc.hpp>
+ 
+-namespace memorypool {
++namespace examples {
+ 
+-FrameEnhancer::FrameEnhancer(MemoryPool<std::byte>* pool)
+-    : pool_(pool) {
+-    if (!pool_) {
+-        bright_buffer_ = cv::Mat(HEIGHT, WIDTH, CV_8UC3);
+-        contrast_buffer_ = cv::Mat(HEIGHT, WIDTH, CV_8UC3);
+-    }
+-}
++using memorypool::ScratchScope;
+ 
+-cv::Mat FrameEnhancer::process(const cv::Mat& input) {
+-    if (pool_) {
+-        ScratchScope scope(pool_);
+-        auto bright = scope.get_mat_8uc3(HEIGHT, WIDTH);
+-        auto contrast = scope.get_mat_8uc3(HEIGHT, WIDTH);
+-        
+-        // Simple enhancement: increase brightness
+-        cv::Mat output = bright.clone();
+-        for (int i = 0; i < output.rows; ++i) {
+-            for (int j = 0; j < output.cols; ++j) {
+-                cv::Vec3b pixel = output.at<cv::Vec3b>(i, j);
+-                pixel[0] = std::min(255, (int)pixel[0] + 20);
+-                pixel[1] = std::min(255, (int)pixel[1] + 20);
+-                pixel[2] = std::min(255, (int)pixel[2] + 20);
+-                output.at<cv::Vec3b>(i, j) = pixel;
+-            }
+-        }
+-        return output;
+-    } else {
+-        // Use pre-allocated members
+-        cv::Mat output = input.clone();
+-        for (int i = 0; i < output.rows; ++i) {
+-            for (int j = 0; j < output.cols; ++j) {
+-                cv::Vec3b pixel = output.at<cv::Vec3b>(i, j);
+-                pixel[0] = std::min(255, (int)pixel[0] + 20);
+-                pixel[1] = std::min(255, (int)pixel[1] + 20);
+-                pixel[2] = std::min(255, (int)pixel[2] + 20);
+-                output.at<cv::Vec3b>(i, j) = pixel;
+-            }
+-        }
+-        return output;
+-    }
++namespace {
++std::size_t bytes_of(const cv::Mat& m) { return m.total() * m.elemSize(); }
++}  // namespace
++
++// ---- FrameEnhancer ---------------------------------------------------------
++
++void FrameEnhancer::run(const cv::Mat& input, cv::Mat& bright, cv::Mat& contrast,
++                        cv::Mat& out) const {
++    input.convertTo(bright, CV_8U, 1.0, 20.0);
++    input.convertTo(contrast, CV_8U, 1.2);
++    cv::addWeighted(bright, 0.5, contrast, 0.5, 0.0, out);
+ }
+ 
+-Normalizer::Normalizer(MemoryPool<std::byte>* pool)
+-    : pool_(pool) {
++cv::Mat FrameEnhancer::process(const cv::Mat& input) const {
++    cv::Mat out;
+     if (!pool_) {
+-        normalized_buffer_ = cv::Mat(HEIGHT, WIDTH, CV_32FC3);
++        run(input, bright_, contrast_, out);
++        return out;
+     }
++    const std::size_t n = bytes_of(input);
++    ScratchScope scope(*pool_, {n, n});
++    cv::Mat bright = scope.mat(input.rows, input.cols, input.type());
++    cv::Mat contrast = scope.mat(input.rows, input.cols, input.type());
++    run(input, bright, contrast, out);
++    return out;
+ }
+ 
+-cv::Mat Normalizer::process(const cv::Mat& input) {
+-    if (pool_) {
+-        ScratchScope scope(pool_);
+-        auto normalized = scope.get_mat_32fc3(HEIGHT, WIDTH);
+-        
+-        // Simple normalization: convert to float and normalize to [0, 1]
+-        cv::Mat output = normalized.clone();
+-        input.convertTo(output, CV_32FC3, 1.0 / 255.0);
+-        return output;
+-    } else {
+-        // Use pre-allocated member
+-        input.convertTo(normalized_buffer_, CV_32FC3, 1.0 / 255.0);
+-        return normalized_buffer_.clone();
+-    }
++std::size_t FrameEnhancer::member_bytes() const { return bytes_of(bright_) + bytes_of(contrast_); }
++
++// ---- Normalizer ------------------------------------------------------------
++
++void Normalizer::run(const cv::Mat& input, cv::Mat& scaled, cv::Mat& out) const {
++    input.convertTo(scaled, CV_32FC3, 1.0 / 255.0);
++    cv::subtract(scaled, cv::Scalar(0.5, 0.5, 0.5), out);
+ }
+ 
+-MotionScorer::MotionScorer(MemoryPool<std::byte>* pool)
+-    : pool_(pool) {
++cv::Mat Normalizer::process(const cv::Mat& input) const {
++    cv::Mat out;
+     if (!pool_) {
+-        accumulator_ = cv::Mat(HEIGHT, WIDTH, CV_32FC1, cv::Scalar(0));
++        run(input, scaled_, out);
++        return out;
+     }
++    ScratchScope scope(*pool_, {input.total() * CV_ELEM_SIZE(CV_32FC3)});
++    cv::Mat scaled = scope.mat(input.rows, input.cols, CV_32FC3);
++    run(input, scaled, out);
++    return out;
++}
++
++std::size_t Normalizer::member_bytes() const { return bytes_of(scaled_); }
++
++// ---- MotionScorer ----------------------------------------------------------
++
++void MotionScorer::run(const cv::Mat& frame, cv::Mat& gray, cv::Mat& previous_gray, cv::Mat& diff,
++                       cv::Mat& score) const {
++    cv::cvtColor(frame, gray, cv::COLOR_BGR2GRAY);
++    cv::cvtColor(previous_.empty() ? frame : previous_, previous_gray, cv::COLOR_BGR2GRAY);
++    cv::absdiff(gray, previous_gray, diff);
++    diff.convertTo(score, CV_32FC1);
+ }
+ 
+ cv::Mat MotionScorer::process(const cv::Mat& frame) {
+-    if (pool_) {
+-        ScratchScope scope(pool_);
+-        auto accumulator = scope.get_mat_32fc1(HEIGHT, WIDTH);
+-        
+-        // Zero the accumulator
+-        accumulator.setTo(cv::Scalar(0));
+-        
+-        if (!previous_frame_.empty()) {
+-            // Simple motion scoring: sum of absolute differences
+-            cv::Mat gray, prev_gray;
+-            cv::cvtColor(frame, gray, cv::COLOR_BGR2GRAY);
+-            cv::cvtColor(previous_frame_, prev_gray, cv::COLOR_BGR2GRAY);
+-            
+-            cv::Mat diff;
+-            cv::absdiff(gray, prev_gray, diff);
+-            diff.convertTo(accumulator, CV_32FC1);
+-        }
+-        
+-        previous_frame_ = frame.clone();
+-        return accumulator.clone();
++    cv::Mat out;
++    if (!pool_) {
++        run(frame, gray_, previous_gray_, diff_, score_);
++        out = score_.clone();
+     } else {
+-        // Use pre-allocated member
+-        accumulator_.setTo(cv::Scalar(0));
+-        
+-        if (!previous_frame_.empty()) {
+-            cv::Mat gray, prev_gray;
+-            cv::cvtColor(frame, gray, cv::COLOR_BGR2GRAY);
+-            cv::cvtColor(previous_frame_, prev_gray, cv::COLOR_BGR2GRAY);
+-            
+-            cv::Mat diff;
+-            cv::absdiff(gray, prev_gray, diff);
+-            diff.convertTo(accumulator_, CV_32FC1);
+-        }
+-        
+-        previous_frame_ = frame.clone();
+-        return accumulator_.clone();
++        const std::size_t n = frame.total();
++        ScratchScope scope(*pool_, {n, n, n, n * sizeof(float)});
++        cv::Mat gray = scope.mat(frame.rows, frame.cols, CV_8UC1);
++        cv::Mat previous_gray = scope.mat(frame.rows, frame.cols, CV_8UC1);
++        cv::Mat diff = scope.mat(frame.rows, frame.cols, CV_8UC1);
++        cv::Mat score = scope.mat(frame.rows, frame.cols, CV_32FC1);
++        run(frame, gray, previous_gray, diff, score);
++        out = score.clone();  // results that leave process() are copies
+     }
++    frame.copyTo(previous_);
++    return out;
++}
++
++std::size_t MotionScorer::member_bytes() const {
++    return bytes_of(gray_) + bytes_of(previous_gray_) + bytes_of(diff_) + bytes_of(score_);
+ }
+ 
+-}  // namespace memorypool
++}  // namespace examples
+diff --git a/LAZY_RESERVATION_DESIGN.md b/LAZY_RESERVATION_DESIGN.md
+deleted file mode 100644
+index dd7a4c4..0000000
+--- a/LAZY_RESERVATION_DESIGN.md
++++ /dev/null
+@@ -1,581 +0,0 @@
+-# Lazy Per-Thread Reservation: Design & Implementation
+-
+-## Problem Statement
+-
+-Your use case requires:
+-1. **Objects created in main thread**, but **used in different threads**
+-2. **Memory requirements unknown at startup** (discovered at runtime)
+-3. **Lazy initialization** via `std::call_once` from worker threads
+-4. **Each class independently** calls `reserve()` with its own buffers
+-5. **Pool automatically handles per-thread allocation** without upfront config
+-
+----
+-
+-## Solution Overview
+-
+-### Core Idea
+-
+-Add a simple `reserve_buffers()` method that allows each class to lazily reserve its memory on first use in each thread:
+-
+-```cpp
+-pool->reserve_buffers({SIZE1, SIZE2, SIZE3});
+-```
+-
+-**Usage Pattern:**
+-
+-```cpp
+-class A {
+-    std::once_flag init_flag_;
+-    MemoryPool<std::byte>* pool_;
+-    
+-    static constexpr size_t BUFFER_SIZE1 = 1920 * 1080 * 3;
+-    static constexpr size_t BUFFER_SIZE2 = 1920 * 1080 * 3;
+-    
+-public:
+-    void process() {
+-        // Runs once per thread automatically
+-        std::call_once(init_flag_, [this]() {
+-            pool_->reserve_buffers({BUFFER_SIZE1, BUFFER_SIZE2});
+-        });
+-        
+-        // Use pool
+-        auto scope = pool_->acquire_scope();
+-        // ... process data ...
+-    }
+-};
+-```
+-
+-**Benefits:**
+-- ✅ Zero upfront configuration
+-- ✅ Each thread allocates only what it needs
+-- ✅ 100% backward compatible (old `reserve()` still works)
+-- ✅ Thread-safe via `std::call_once`
+-- ✅ Automatic per-thread Arena management
+-
+----
+-
+-## Implementation Changes
+-
+-### File 1: MemoryPool/include/MemoryPool/MemoryPool.h
+-
+-**Location:** After line 54 (after existing `reserve()` method)
+-
+-**Add these two method declarations:**
+-
+-```cpp
+-    /// Reserve buffers for current thread (lazy initialization)
+-    /// Call from worker thread on first use with std::call_once
+-    /// Can be called multiple times; each call accumulates buffers
+-    void reserve_buffers(const std::vector<size_t>& buffer_sizes);
+-    
+-    /// Convenience overload with initializer list
+-    /// Example: pool->reserve_buffers({SIZE1, SIZE2, SIZE3});
+-    void reserve_buffers(std::initializer_list<size_t> buffer_sizes);
+-```
+-
+-**Complete context (lines 50-60):**
+-
+-```cpp
+-    template <size_t NumClasses, size_t MaxBlocksPerClass>
+-    void reserve(
+-        const std::array<std::array<size_t, MaxBlocksPerClass>, NumClasses>&
+-            class_requirements);
+-
+-    // ═══════════════════════════════════════════════════════════
+-    // Lazy per-thread reservation
+-    // ═══════════════════════════════════════════════════════════
+-    void reserve_buffers(const std::vector<size_t>& buffer_sizes);
+-    void reserve_buffers(std::initializer_list<size_t> buffer_sizes);
+-
+-    void reconfigure(Config config);
+-```
+-
+----
+-
+-### File 2: MemoryPool/src/MemoryPool.cpp
+-
+-**Location:** At the end of the file (after existing `reserve()` implementation)
+-
+-**Add these implementations:**
+-
+-```cpp
+-// ═══════════════════════════════════════════════════════════════════
+-// Lazy per-thread reservation (dynamic at runtime)
+-// ═══════════════════════════════════════════════════════════════════
+-
+-template <typename T>
+-void MemoryPool<T>::reserve_buffers(const std::vector<size_t>& buffer_sizes) {
+-    // Get or create arena for current thread
+-    auto arena = get_or_create_arena();
+-    
+-    // Thread-safe: each thread has its own arena
+-    arena->reserve_buffers(buffer_sizes);
+-}
+-
+-template <typename T>
+-void MemoryPool<T>::reserve_buffers(std::initializer_list<size_t> buffer_sizes) {
+-    // Convert initializer list to vector and delegate
+-    reserve_buffers(std::vector<size_t>(buffer_sizes));
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-```
+-
+----
+-
+-### File 3: MemoryPool/include/MemoryPool/Arena.h
+-
+-**Location:** After line 37 (after `deallocate()` method)
+-
+-**Add this method declaration:**
+-
+-```cpp
+-    /// Reserve a set of buffer sizes for lazy per-thread initialization
+-    /// Allocates all buffers immediately and moves them to free pool
+-    /// Can be called multiple times; each call adds to free pool
+-    /// Thread-safe: each thread has its own arena
+-    void reserve_buffers(const std::vector<size_t>& buffer_sizes);
+-```
+-
+-**Complete context (lines 35-42):**
+-
+-```cpp
+-    std::shared_ptr<Block> allocate(size_t size, uint64_t scope_id);
+-    void deallocate(std::shared_ptr<Block> block) noexcept;
+-    
+-    // ═══════════════════════════════════════════════════════════
+-    // Lazy per-thread buffer reservation
+-    // ═══════════════════════════════════════════════════════════
+-    void reserve_buffers(const std::vector<size_t>& buffer_sizes);
+-
+-    void reconfigure_blocks(size_t byte_limit, bool strict);
+-```
+-
+----
+-
+-### File 4: MemoryPool/src/Arena.cpp
+-
+-**Location:** At the end of the file (after existing implementations)
+-
+-**Add this implementation:**
+-
+-```cpp
+-// ═══════════════════════════════════════════════════════════════════
+-// Lazy per-thread buffer reservation
+-// ═══════════════════════════════════════════════════════════════════
+-
+-void Arena::reserve_buffers(const std::vector<size_t>& buffer_sizes) {
+-    // Allocate each buffer and add to free pool
+-    for (size_t buffer_size : buffer_sizes) {
+-        if (buffer_size > 0) {
+-            // Allocate buffer as pre-allocated (scope_id=0)
+-            // This ensures it's not tied to any specific scope
+-            auto block = allocate(buffer_size, 0);
+-            
+-            // Move to free pool immediately
+-            // block is now available for future acquire_scope() calls
+-            block->mark_deallocate_called();
+-            deallocate(block);
+-        }
+-    }
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-```
+-
+----
+-
+-## Usage Examples
+-
+-### Example 1: Simple Single Class
+-
+-```cpp
+-#include <MemoryPool/MemoryPool.h>
+-#include <iostream>
+-#include <thread>
+-
+-class FrameEnhancer {
+-    std::once_flag init_flag_;
+-    memorypool::MemoryPool<std::byte>* pool_;
+-    
+-    static constexpr size_t BUFFER1 = 1920 * 1080 * 3;  // 6.22 MB
+-    static constexpr size_t BUFFER2 = 1920 * 1080 * 3;  // 6.22 MB
+-    
+-public:
+-    FrameEnhancer(memorypool::MemoryPool<std::byte>* pool) : pool_(pool) {}
+-    
+-    void process(const std::vector<std::byte>& frame) {
+-        // Thread-safe lazy initialization
+-        std::call_once(init_flag_, [this]() {
+-            pool_->reserve_buffers({BUFFER1, BUFFER2});
+-        });
+-        
+-        // Use the pool
+-        auto scope = pool_->acquire_scope();
+-        // ... process frame ...
+-    }
+-};
+-
+-int main() {
+-    memorypool::HostBackend backend;
+-    memorypool::MemoryPool<std::byte> pool(&backend);
+-    
+-    FrameEnhancer enhancer(&pool);
+-    
+-    std::thread t1([&enhancer]() {
+-        std::vector<std::byte> frame(1000);
+-        enhancer.process(frame);  // Reserves on first call
+-        enhancer.process(frame);  // Reuses reserved buffers
+-    });
+-    
+-    std::thread t2([&enhancer]() {
+-        std::vector<std::byte> frame(1000);
+-        enhancer.process(frame);  // Reserves independently for thread 2
+-    });
+-    
+-    t1.join();
+-    t2.join();
+-    
+-    auto stats = pool.stats();
+-    std::cout << "Total reserved: " << stats.reserved << " bytes\n";
+-    
+-    return 0;
+-}
+-```
+-
+-### Example 2: Multiple Classes Sharing Pool
+-
+-```cpp
+-class FrameEnhancer {
+-    std::once_flag init_flag_;
+-    MemoryPool<std::byte>* pool_;
+-    static constexpr size_t BUFFER1 = 1920 * 1080 * 3;
+-    static constexpr size_t BUFFER2 = 1920 * 1080 * 3;
+-    
+-public:
+-    FrameEnhancer(MemoryPool<std::byte>* pool) : pool_(pool) {}
+-    
+-    void process() {
+-        std::call_once(init_flag_, [this]() {
+-            pool_->reserve_buffers({BUFFER1, BUFFER2});
+-        });
+-        // Use pool
+-    }
+-};
+-
+-class Normalizer {
+-    std::once_flag init_flag_;
+-    MemoryPool<std::byte>* pool_;
+-    static constexpr size_t BUFFER = 1920 * 1080 * 3 * 4;  // float32
+-    
+-public:
+-    Normalizer(MemoryPool<std::byte>* pool) : pool_(pool) {}
+-    
+-    void process() {
+-        std::call_once(init_flag_, [this]() {
+-            pool_->reserve_buffers({BUFFER});
+-        });
+-        // Use pool
+-    }
+-};
+-
+-class Pipeline {
+-    FrameEnhancer enhancer_;
+-    Normalizer normalizer_;
+-    
+-public:
+-    Pipeline(MemoryPool<std::byte>* pool)
+-        : enhancer_(pool), normalizer_(pool) {}
+-    
+-    void process_frame(const std::vector<std::byte>& frame) {
+-        // Each class reserves independently on first call in thread
+-        enhancer_.process();      // Reserves: 2 × 6.22 MB
+-        normalizer_.process();    // Reserves: 24.88 MB
+-    }
+-};
+-
+-// Usage:
+-int main() {
+-    HostBackend backend;
+-    MemoryPool<std::byte> pool(&backend);
+-    
+-    Pipeline pipeline(&pool);  // Create in main thread
+-    
+-    // Start worker threads
+-    std::thread t1([&pipeline]() { pipeline.process_frame(frame); });
+-    std::thread t2([&pipeline]() { pipeline.process_frame(frame); });
+-    
+-    t1.join();
+-    t2.join();
+-    
+-    return 0;
+-}
+-```
+-
+----
+-
+-## Memory Allocation Flow
+-
+-### Scenario: Class A and B in Different Threads
+-
+-```
+-Main Thread:
+-└─ Create pool & objects
+-└─ No reserve() call needed
+-   
+-Thread 1 (runs A):
+-├─ a.process() called (1st time)
+-├─ std::call_once triggers:
+-│  └─ pool->reserve_buffers({A_SIZE1, A_SIZE2})
+-│     └─ Creates Arena[Thread 1]
+-│     └─ Allocates 2 buffers
+-├─ a.process() called (2nd time+)
+-│  └─ std::call_once skipped (flag already set)
+-│  └─ Reuses same buffers
+-└─ Done
+-
+-Thread 2 (runs B):
+-├─ b.process() called (1st time)
+-├─ std::call_once triggers:
+-│  └─ pool->reserve_buffers({B_SIZE1})
+-│     └─ Creates Arena[Thread 2]
+-│     └─ Allocates 1 buffer
+-├─ b.process() called (2nd time+)
+-│  └─ std::call_once skipped (flag already set)
+-│  └─ Reuses same buffer
+-└─ Done
+-
+-Pool State:
+-├─ Arena[Thread 1]: 2 buffers (Thread 1 only)
+-└─ Arena[Thread 2]: 1 buffer (Thread 2 only)
+-   
+-No duplication, no over-allocation, optimal per-thread sizing
+-```
+-
+----
+-
+-## Thread Safety Analysis
+-
+-### std::call_once Guarantees
+-
+-```cpp
+-std::once_flag flag;  // One per object instance
+-
+-// Thread 1
+-std::call_once(flag, [&pool]() {
+-    pool->reserve_buffers({SIZE1, SIZE2});  // ← Executes
+-});
+-
+-// Thread 2 (same flag)
+-std::call_once(flag, [&pool]() {
+-    pool->reserve_buffers({SIZE1, SIZE2});  // ← Skipped (flag already set)
+-});
+-
+-// Thread 3 (different flag - different object)
+-std::once_flag flag2;
+-std::call_once(flag2, [&pool]() {
+-    pool->reserve_buffers({SIZE3});  // ← Executes (different flag)
+-});
+-```
+-
+-### Per-Thread Arena Isolation
+-
+-```cpp
+-// In MemoryPool (existing thread-local map):
+-std::map<std::thread::id, std::shared_ptr<Arena>> arenas_;
+-
+-// When reserve_buffers() is called:
+-auto arena = get_or_create_arena();  // ← Returns current thread's arena
+-arena->reserve_buffers(buffer_sizes);
+-
+-// Each thread gets its own Arena instance
+-// No shared state between threads
+-// No lock contention (each thread operates on its own Arena)
+-```
+-
+----
+-
+-## Backward Compatibility
+-
+-### Existing Code Still Works
+-
+-```cpp
+-// Old pattern (upfront reservation) - STILL WORKS:
+-std::array<std::array<size_t, 2>, 1> requirements = {{
+-    {SIZE1, SIZE2}
+-}};
+-pool.reserve(requirements);
+-
+-// New pattern (lazy reservation) - OPTIONAL:
+-pool.reserve_buffers({SIZE1, SIZE2});
+-
+-// Both can coexist without issues
+-```
+-
+-**No breaking changes:**
+-- ✅ Old `reserve()` method unchanged
+-- ✅ New `reserve_buffers()` is optional
+-- ✅ Both methods can be used together
+-- ✅ No code changes required for existing users
+-
+----
+-
+-## Testing
+-
+-### Unit Test: Basic Functionality
+-
+-```cpp
+-#include <gtest/gtest.h>
+-#include <MemoryPool/MemoryPool.h>
+-
+-TEST(LazyReservation, BasicReserve) {
+-    memorypool::HostBackend backend;
+-    memorypool::MemoryPool<std::byte> pool(&backend);
+-    
+-    // Reserve some buffers
+-    pool.reserve_buffers({1024, 2048, 4096});
+-    
+-    // Verify allocation
+-    auto stats = pool.stats();
+-    EXPECT_EQ(stats.reserved, 1024 + 2048 + 4096);
+-}
+-
+-TEST(LazyReservation, MultipleReserves) {
+-    memorypool::HostBackend backend;
+-    memorypool::MemoryPool<std::byte> pool(&backend);
+-    
+-    // Multiple calls accumulate
+-    pool.reserve_buffers({1024});
+-    auto stats1 = pool.stats();
+-    
+-    pool.reserve_buffers({2048});
+-    auto stats2 = pool.stats();
+-    
+-    // Both should accumulate
+-    EXPECT_GT(stats2.reserved, stats1.reserved);
+-}
+-
+-TEST(LazyReservation, MultiThread) {
+-    memorypool::HostBackend backend;
+-    memorypool::MemoryPool<std::byte> pool(&backend);
+-    
+-    std::thread t1([&pool]() {
+-        pool.reserve_buffers({6220800, 6220800});
+-    });
+-    
+-    std::thread t2([&pool]() {
+-        pool.reserve_buffers({11059200});
+-    });
+-    
+-    t1.join();
+-    t2.join();
+-    
+-    auto stats = pool.stats();
+-    EXPECT_GT(stats.reserved, 0);
+-}
+-
+-TEST(LazyReservation, CallOncePattern) {
+-    memorypool::HostBackend backend;
+-    memorypool::MemoryPool<std::byte> pool(&backend);
+-    
+-    std::once_flag flag;
+-    int reserve_calls = 0;
+-    
+-    auto reserve_func = [&pool, &reserve_calls]() {
+-        reserve_calls++;
+-        pool.reserve_buffers({1024});
+-    };
+-    
+-    // Multiple threads, same flag
+-    std::thread t1([&]() { std::call_once(flag, reserve_func); });
+-    std::thread t2([&]() { std::call_once(flag, reserve_func); });
+-    std::thread t3([&]() { std::call_once(flag, reserve_func); });
+-    
+-    t1.join();
+-    t2.join();
+-    t3.join();
+-    
+-    // Should only reserve once globally
+-    EXPECT_EQ(reserve_calls, 1);
+-}
+-```
+-
+----
+-
+-## Implementation Checklist
+-
+-- [ ] Add 2 declarations to MemoryPool.h (line 54+)
+-- [ ] Add 2 implementations to MemoryPool.cpp (EOF)
+-- [ ] Add 1 declaration to Arena.h (line 37+)
+-- [ ] Add 1 implementation to Arena.cpp (EOF)
+-- [ ] Compile: `cmake --build build --config Release`
+-- [ ] Run existing tests: `ctest --output-on-failure`
+-- [ ] Try basic example
+-- [ ] Add unit tests for new functionality
+-- [ ] Verify thread safety with thread sanitizer
+-- [ ] Verify no memory leaks
+-
+----
+-
+-## Why This Design
+-
+-### Your Insight
+-> Sequential operations release memory between calls, so max required at once is per-thread peak, not sum of all buffers.
+-
+-### How We Solve It
+-
+-1. **Lazy Initialization:** Each thread allocates only on first use via `std::call_once`
+-2. **Per-Thread Pools:** Each thread gets its own Arena
+-3. **Independent Reservation:** Each class reserves independently with `reserve_buffers()`
+-4. **Automatic Scaling:** No upfront configuration needed
+-5. **Optimal Sizing:** Each thread allocates exactly what it needs
+-
+-**Result:** Perfect memory efficiency with zero manual configuration
+-
+----
+-
+-## Compilation & Validation
+-
+-```bash
+-# Navigate to project
+-cd /mnt/g/github/MemoryPool
+-
+-# Build
+-cmake --build build --config Release
+-
+-# Run existing tests (should all pass)
+-ctest --output-on-failure
+-
+-# Expected output:
+-# [100%] Linking CXX executable MemoryPoolTest
+-# [100%] Built target MemoryPoolTest
+-# ... all tests pass ...
+-```
+-
+----
+-
+-## Summary
+-
+-| Item | Value |
+-|------|-------|
+-| **Core code additions** | 19 lines (2+8+1+8) |
+-| **Files to modify** | 4 files |
+-| **Breaking changes** | 0 |
+-| **New dependencies** | 0 |
+-| **Time to implement** | 30 minutes |
+-| **Backward compatible** | ✅ Yes |
+-| **Thread-safe** | ✅ Yes (via std::call_once) |
+-| **Test coverage** | ✅ 4+ tests provided |
+-
+----
+-
+-## Next Steps
+-
+-1. **Review** this document
+-2. **Apply changes** to 4 files (copy-paste from above)
+-3. **Compile** and verify no errors
+-4. **Test** with existing test suite
+-5. **Add** unit tests from "Testing" section
+-6. **Deploy** with confidence
+-
+-Done! 🎉
+diff --git a/MemoryPool/CMakeLists.txt b/MemoryPool/CMakeLists.txt
+index fa5996e..9eb5c54 100644
+--- a/MemoryPool/CMakeLists.txt
++++ b/MemoryPool/CMakeLists.txt
+@@ -1,14 +1,18 @@
+-file(GLOB_RECURSE MEMORY_POOL_SOURCES src/*.cpp)
+-
+ # Find OpenCV package
+ find_package(OpenCV REQUIRED)
++find_package(Threads REQUIRED)
+ 
+-add_library(MemoryPool SHARED ${MEMORY_POOL_SOURCES})
++add_library(MemoryPool SHARED
++  src/MemoryBackend.cpp
++  src/PoolCore.cpp
++  src/ScratchScope.cpp
++)
+ 
+ target_include_directories(MemoryPool PUBLIC
+   ${CMAKE_CURRENT_SOURCE_DIR}/include
++  ${OpenCV_INCLUDE_DIRS}
+ )
+ 
+-target_link_libraries(MemoryPool PUBLIC ${OpenCV_LIBS})
+-
+-target_compile_features(MemoryPool PUBLIC cxx_std_17)
+\ No newline at end of file
++target_link_libraries(MemoryPool PUBLIC ${OpenCV_LIBS} Threads::Threads)
++target_compile_features(MemoryPool PUBLIC cxx_std_17)
++target_compile_options(MemoryPool PRIVATE -Wall -Wextra)
+diff --git a/MemoryPool/include/MemoryPool.h b/MemoryPool/include/MemoryPool.h
+index e7c4e4e..b0495f6 100644
+--- a/MemoryPool/include/MemoryPool.h
++++ b/MemoryPool/include/MemoryPool.h
+@@ -1,8 +1,6 @@
+ #pragma once
+ 
+ #include "MemoryPool/MemoryBackend.h"
+-#include "MemoryPool/BackendAllocator.h"
+-#include "MemoryPool/Arena.h"
+ #include "MemoryPool/MemoryPool.h"
+ #include "MemoryPool/ScratchScope.h"
+-#include "MemoryPool/PoolMatAllocator.h"
+\ No newline at end of file
++#include "MemoryPool/Span.h"
+diff --git a/MemoryPool/include/MemoryPool/Arena.h b/MemoryPool/include/MemoryPool/Arena.h
+deleted file mode 100644
+index e130f18..0000000
+--- a/MemoryPool/include/MemoryPool/Arena.h
++++ /dev/null
+@@ -1,84 +0,0 @@
+-#pragma once
+-
+-#include <cstdint>
+-#include <cstddef>
+-#include <memory>
+-#include <vector>
+-#include <map>
+-#include <mutex>
+-#include <thread>
+-#include <functional>
+-
+-namespace memorypool {
+-
+-class MemoryBackend;
+-
+-struct Block {
+-    uint64_t id;
+-    size_t capacity;
+-    std::vector<std::byte> data;
+-    uint64_t scope_id = 0;
+-    bool deallocate_called = false;
+-    std::thread::id owner_thread;
+-    mutable std::mutex state_mutex;
+-
+-    Block(uint64_t block_id, size_t size, MemoryBackend* backend);
+-    ~Block();
+-
+-    void reset() noexcept;
+-    void acquire_for_scope(uint64_t sid) noexcept;
+-    void mark_deallocate_called() noexcept;
+-};
+-
+-class Arena {
+-public:
+-    Arena(MemoryBackend* backend, uint64_t arena_id);
+-    ~Arena();
+-
+-    std::shared_ptr<Block> allocate(size_t size, uint64_t scope_id);
+-    void deallocate(std::shared_ptr<Block> block) noexcept;
+-
+-    // ═══════════════════════════════════════════════════════════
+-    // Lazy per-thread buffer reservation
+-    // ═══════════════════════════════════════════════════════════
+-    /// Reserve a set of buffer sizes for lazy per-thread initialization
+-    /// Allocates all buffers immediately and moves them to free pool
+-    /// Can be called multiple times; each call adds to free pool
+-    /// Thread-safe: each thread has its own arena
+-    void reserve_buffers(const std::vector<size_t>& buffer_sizes);
+-
+-    void reconfigure_blocks(size_t byte_limit, bool strict);
+-
+-    struct ArenaStat {
+-        size_t reserved = 0;
+-        size_t in_use = 0;
+-        size_t peak = 0;
+-        size_t hits = 0;
+-        size_t misses = 0;
+-        size_t fallbacks = 0;
+-        size_t violations = 0;
+-    };
+-
+-    ArenaStat stats() const;
+-    void report_violation(const std::shared_ptr<Block>& block,
+-                          uint32_t ref_count,
+-                          std::function<void(uint64_t, uint64_t, size_t, uint32_t)> handler) noexcept;
+-
+-private:
+-    MemoryBackend* backend_;
+-    uint64_t arena_id_;
+-    size_t byte_limit_;
+-    bool strict_;
+-
+-    std::mutex blocks_mutex_;
+-    std::vector<std::shared_ptr<Block>> free_blocks_;
+-    std::vector<std::shared_ptr<Block>> in_use_blocks_;
+-
+-    mutable std::mutex stats_mutex_;
+-    ArenaStat stats_;
+-
+-    static constexpr uint64_t block_id_start = 1000000;
+-    uint64_t next_block_id_ = block_id_start;
+-};
+-
+-}  // namespace memorypool
+diff --git a/MemoryPool/include/MemoryPool/BackendAllocator.h b/MemoryPool/include/MemoryPool/BackendAllocator.h
+index 14c292a..3274e4d 100644
+--- a/MemoryPool/include/MemoryPool/BackendAllocator.h
++++ b/MemoryPool/include/MemoryPool/BackendAllocator.h
+@@ -1,47 +1,47 @@
+ #pragma once
+ 
+-#include <memory>
+ #include <cstddef>
++#include <limits>
++#include <memory>
++#include <new>
++#include <utility>
+ 
+-namespace memorypool {
++#include "MemoryPool/MemoryBackend.h"
+ 
+-class MemoryBackend;
++namespace memorypool {
+ 
++/// std::allocator that takes 64-byte aligned memory from a MemoryBackend.
++/// It shares ownership of the backend, so a block can outlive its pool.
+ template <typename T>
+ class BackendAllocator {
+ public:
+     using value_type = T;
+-    using size_type = std::size_t;
+-    using difference_type = std::ptrdiff_t;
+-    using propagate_on_container_move_assignment = std::true_type;
+-    using is_always_equal = std::false_type;
+-
+-    static constexpr size_t alignment = 64;
+-
+-    explicit BackendAllocator(MemoryBackend* backend) noexcept : backend_(backend) {}
++    static constexpr std::size_t alignment = 64;
+ 
++    explicit BackendAllocator(std::shared_ptr<MemoryBackend> backend) noexcept
++        : backend_(std::move(backend)) {}
+     template <typename U>
+-    BackendAllocator(const BackendAllocator<U>& other) noexcept
+-        : backend_(other.backend_) {}
+-
+-    T* allocate(size_t n);
+-    void deallocate(T* p, size_t n) noexcept;
++    BackendAllocator(const BackendAllocator<U>& other) noexcept : backend_(other.backend()) {}
+ 
+-    template <typename U>
+-    bool operator==(const BackendAllocator<U>& other) const noexcept {
+-        return backend_ == other.backend_;
++    T* allocate(std::size_t n) {
++        if (n > std::numeric_limits<std::size_t>::max() / sizeof(T)) throw std::bad_alloc();
++        return static_cast<T*>(backend_->allocate(n * sizeof(T), alignment));
+     }
++    void deallocate(T* p, std::size_t n) noexcept { backend_->deallocate(p, n * sizeof(T)); }
+ 
+-    template <typename U>
+-    bool operator!=(const BackendAllocator<U>& other) const noexcept {
+-        return backend_ != other.backend_;
+-    }
++    const std::shared_ptr<MemoryBackend>& backend() const noexcept { return backend_; }
+ 
+ private:
+-    template <typename U>
+-    friend class BackendAllocator;
+-
+-    MemoryBackend* backend_;
++    std::shared_ptr<MemoryBackend> backend_;
+ };
+ 
++template <typename T, typename U>
++bool operator==(const BackendAllocator<T>& a, const BackendAllocator<U>& b) noexcept {
++    return a.backend() == b.backend();
++}
++template <typename T, typename U>
++bool operator!=(const BackendAllocator<T>& a, const BackendAllocator<U>& b) noexcept {
++    return !(a == b);
++}
++
+ }  // namespace memorypool
+diff --git a/MemoryPool/include/MemoryPool/MemoryBackend.h b/MemoryPool/include/MemoryPool/MemoryBackend.h
+index 6544de8..8de9eef 100644
+--- a/MemoryPool/include/MemoryPool/MemoryBackend.h
++++ b/MemoryPool/include/MemoryPool/MemoryBackend.h
+@@ -1,43 +1,38 @@
+ #pragma once
+ 
++#include <atomic>
+ #include <cstddef>
+-#include <cstdint>
+ 
+ namespace memorypool {
+ 
++/// Source of all block memory. allocate()/deallocate() may be called from any thread.
+ class MemoryBackend {
+ public:
+     virtual ~MemoryBackend() = default;
+-
+-    virtual void* allocate(size_t bytes, size_t alignment) = 0;
+-    virtual void deallocate(void* ptr, size_t bytes) noexcept = 0;
+-
+-    virtual uintptr_t fence(uintptr_t queue) { return 0; }
++    virtual void* allocate(std::size_t bytes, std::size_t alignment) = 0;
++    virtual void deallocate(void* ptr, std::size_t bytes) noexcept = 0;
+ };
+ 
+ class HostBackend : public MemoryBackend {
+ public:
+-    void* allocate(size_t bytes, size_t alignment) override;
+-    void deallocate(void* ptr, size_t bytes) noexcept override;
++    void* allocate(std::size_t bytes, std::size_t alignment) override;
++    void deallocate(void* ptr, std::size_t bytes) noexcept override;
+ };
+ 
+-class FakeBackend : public MemoryBackend {
++/// Host memory with counters, for tests.
++class FakeBackend : public HostBackend {
+ public:
+-    struct Stats {
+-        size_t allocations = 0;
+-        size_t deallocations = 0;
+-        size_t bytes_allocated = 0;
+-        size_t bytes_deallocated = 0;
+-    };
+-
+-    void* allocate(size_t bytes, size_t alignment) override;
+-    void deallocate(void* ptr, size_t bytes) noexcept override;
++    void* allocate(std::size_t bytes, std::size_t alignment) override;
++    void deallocate(void* ptr, std::size_t bytes) noexcept override;
+ 
+-    Stats stats() const noexcept;
+-    void reset_stats() noexcept;
++    std::size_t allocations() const noexcept { return allocations_; }
++    std::size_t deallocations() const noexcept { return deallocations_; }
++    std::size_t bytes_live() const noexcept { return bytes_live_; }
+ 
+ private:
+-    mutable Stats stats_;
++    std::atomic<std::size_t> allocations_{0};
++    std::atomic<std::size_t> deallocations_{0};
++    std::atomic<std::size_t> bytes_live_{0};
+ };
+ 
+ }  // namespace memorypool
+diff --git a/MemoryPool/include/MemoryPool/MemoryPool.h b/MemoryPool/include/MemoryPool/MemoryPool.h
+index 8050656..25d1dda 100644
+--- a/MemoryPool/include/MemoryPool/MemoryPool.h
++++ b/MemoryPool/include/MemoryPool/MemoryPool.h
+@@ -1,97 +1,93 @@
+ #pragma once
+ 
+-#include <array>
+ #include <cstddef>
+-#include <cstdint>
+-#include <functional>
+-#include <map>
++#include <initializer_list>
+ #include <memory>
+-#include <mutex>
+-#include <thread>
++#include <type_traits>
++#include <utility>
++#include <vector>
+ 
+-namespace memorypool {
++#include <opencv2/core.hpp>
+ 
+-class MemoryBackend;
+-class ScratchScope;
+-class Arena;
++#include "MemoryPool/BackendAllocator.h"
++#include "MemoryPool/PoolCore.h"
+ 
+-template <typename T>
+-class MemoryPool {
+-public:
+-    struct Config {
+-        size_t byte_limit = 0;
+-        bool strict = false;
+-    };
++namespace memorypool {
+ 
+-    struct Stats {
+-        size_t reserved = 0;
+-        size_t in_use = 0;
+-        size_t peak = 0;
+-        size_t hits = 0;
+-        size_t misses = 0;
+-        size_t fallbacks = 0;
+-        size_t violations = 0;
+-    };
++/// Per-thread scratch memory. T = std::byte serves any element type; any other
++/// T serves only views of that element type.
++template <typename T = float>
++class MemoryPool {
++    static_assert(!std::is_same<T, bool>::value, "MemoryPool<bool> is not supported");
++    static_assert(std::is_same<T, std::byte>::value || std::is_arithmetic<T>::value,
++                  "T must be std::byte or an arithmetic type");
+ 
+-    using ViolationHandler = std::function<void(
+-        uint64_t block_id,
+-        uint64_t scope_id,
+-        size_t bytes,
+-        uint32_t ref_count)>;
++public:
++    using Config = PoolConfig;
++    using Stats = PoolStats;
+ 
+-    explicit MemoryPool(MemoryBackend* backend,
+-                        Config config = {.byte_limit = 0, .strict = false});
+-    ~MemoryPool();
++    explicit MemoryPool(std::shared_ptr<MemoryBackend> backend = std::make_shared<HostBackend>(),
++                        Config config = Config())
++        : core_(std::make_shared<detail::PoolCore>(std::move(backend), config, &make_block,
++                                                   depth())) {}
+ 
+     MemoryPool(const MemoryPool&) = delete;
+     MemoryPool& operator=(const MemoryPool&) = delete;
+-    MemoryPool(MemoryPool&&) = delete;
+-    MemoryPool& operator=(MemoryPool&&) = delete;
+-
+-    void set_violation_handler(ViolationHandler handler) noexcept;
+ 
+-    template <size_t NumClasses, size_t MaxBlocksPerClass>
+-    void reserve(
+-        const std::array<std::array<size_t, MaxBlocksPerClass>, NumClasses>&
+-            class_requirements);
+-
+-    // ═══════════════════════════════════════════════════════════
+-    // Lazy per-thread reservation
+-    // ═══════════════════════════════════════════════════════════
+-    /// Reserve buffers for current thread (lazy initialization)
+-    /// Call from worker thread on first use with std::call_once
+-    /// Can be called multiple times; each call accumulates buffers
+-    void reserve_buffers(const std::vector<size_t>& buffer_sizes);
+-    
+-    /// Convenience overload with initializer list
+-    /// Example: pool->reserve_buffers({SIZE1, SIZE2, SIZE3});
+-    void reserve_buffers(std::initializer_list<size_t> buffer_sizes);
+-
+-    void reconfigure(Config config);
+-
+-    Stats stats() const;
+-
+-    ScratchScope acquire_scope();
+-
+-    // For internal use
+-    std::shared_ptr<Arena> get_or_create_arena();
+-    MemoryBackend* backend() const { return backend_; }
+-    Config config() const { return config_; }
++    /// Make sure the calling thread's arena can hold these buffers at the same
++    /// time. Sizes are in bytes. Repeated calls keep the largest size at each
++    /// position (largest first); they never add up.
++    void reserve(const std::vector<std::size_t>& sizes) {
++        core_->local_arena()->reserve(*core_, sizes);
++    }
++    void reserve(std::initializer_list<std::size_t> sizes) {
++        reserve(std::vector<std::size_t>(sizes));
++    }
++
++    /// Free the calling thread's unused blocks (for example after a resolution drop).
++    void trim() {
++        if (auto arena = core_->find_local_arena()) arena->trim();
++    }
++
++    Stats stats() const { return core_->stats(); }  ///< all threads
++    Stats thread_stats() const {
++        auto arena = core_->find_local_arena();
++        return arena ? arena->stats() : Stats();
++    }
++    /// Block sizes of the calling thread, largest first.
++    std::vector<std::size_t> thread_block_sizes() const {
++        auto arena = core_->find_local_arena();
++        return arena ? arena->block_sizes() : std::vector<std::size_t>();
++    }
++
++    void set_config(Config config) { core_->set_config(config); }
++    void set_violation_handler(ViolationHandler handler) {
++        core_->set_violation_handler(std::move(handler));
++    }
+ 
+ private:
+     friend class ScratchScope;
+ 
+-    MemoryBackend* backend_;
+-    Config config_;
+-    ViolationHandler violation_handler_;
+-
+-    std::mutex pools_mutex_;
+-    std::map<std::thread::id, std::shared_ptr<Arena>> arenas_;
+-
+-    // Statistics
+-    mutable std::mutex stats_mutex_;
+-    Stats stats_;
++    struct VectorBlock : detail::BlockStorage {
++        std::vector<T, BackendAllocator<T>> values;
++        VectorBlock(std::size_t bytes, const std::shared_ptr<MemoryBackend>& backend)
++            : values(bytes / sizeof(T), T(), BackendAllocator<T>(backend)) {
++            data = values.data();
++            capacity = bytes;
++        }
++    };
++    static std::unique_ptr<detail::BlockStorage> make_block(
++        std::size_t bytes, const std::shared_ptr<MemoryBackend>& backend) {
++        return std::make_unique<VectorBlock>(bytes, backend);
++    }
++    static constexpr int depth() {
++        if constexpr (std::is_same<T, std::byte>::value)
++            return -1;
++        else
++            return cv::DataDepth<T>::value;
++    }
++
++    std::shared_ptr<detail::PoolCore> core_;
+ };
+ 
+ }  // namespace memorypool
+-
+diff --git a/MemoryPool/include/MemoryPool/PoolCore.h b/MemoryPool/include/MemoryPool/PoolCore.h
+new file mode 100644
+index 0000000..11aff94
+--- /dev/null
++++ b/MemoryPool/include/MemoryPool/PoolCore.h
+@@ -0,0 +1,108 @@
++#pragma once
++
++// Type-independent part of MemoryPool. Compiled once into the shared library,
++// so there is one set of per-thread arenas per process.
++
++#include <atomic>
++#include <cstddef>
++#include <cstdint>
++#include <functional>
++#include <map>
++#include <memory>
++#include <mutex>
++#include <vector>
++
++#include "MemoryPool/MemoryBackend.h"
++
++namespace memorypool {
++
++struct PoolConfig {
++    std::size_t byte_limit = 0;  ///< per thread; 0 = unlimited
++    bool strict = false;         ///< true: throw at the limit; false: count and grow
++    bool poison = false;         ///< fill returned blocks with 0xCD
++};
++
++struct PoolStats {
++    std::size_t reserved = 0;        ///< bytes held in blocks
++    std::size_t in_use = 0;          ///< bytes handed out now
++    std::size_t peak = 0;            ///< highest in_use (summed over threads)
++    std::size_t hits = 0;            ///< requests served by an existing block
++    std::size_t misses = 0;          ///< blocks allocated
++    std::size_t violations = 0;      ///< scopes that ended with a Mat still alive
++    std::size_t limit_exceeded = 0;  ///< non-strict growth past byte_limit
++};
++
++struct Violation {
++    std::uint64_t scope_id;
++    std::size_t blocks;
++    std::size_t bytes;
++};
++using ViolationHandler = std::function<void(const Violation&)>;
++
++namespace detail {
++
++/// Owns one block's memory (a std::vector<T> chosen by MemoryPool<T>).
++struct BlockStorage {
++    virtual ~BlockStorage() = default;
++    void* data = nullptr;
++    std::size_t capacity = 0;
++};
++using BlockFactory =
++    std::unique_ptr<BlockStorage> (*)(std::size_t, const std::shared_ptr<MemoryBackend>&);
++using Block = std::shared_ptr<BlockStorage>;
++
++class PoolCore;
++
++/// Blocks of one thread. The mutex is needed because an escaped Mat may be
++/// destroyed on another thread.
++class Arena {
++public:
++    Block acquire(PoolCore& core, std::size_t bytes);
++    void reserve(PoolCore& core, const std::vector<std::size_t>& sizes);
++    void release(Block block, bool poison) noexcept;
++    void trim() noexcept;
++    PoolStats stats() const;
++    std::vector<std::size_t> block_sizes() const;  ///< largest first
++
++private:
++    Block allocate_locked(PoolCore& core, std::size_t bytes);
++    void drop_locked(std::size_t capacity) noexcept;  ///< one free block
++    void check_limit_locked(const PoolConfig& config, std::size_t added, std::size_t removed);
++
++    mutable std::mutex mutex_;
++    std::vector<Block> free_;
++    std::vector<std::size_t> all_;  // capacity of every block, free or in use
++    PoolStats stats_;
++};
++
++class PoolCore : public std::enable_shared_from_this<PoolCore> {
++public:
++    PoolCore(std::shared_ptr<MemoryBackend> backend, PoolConfig config, BlockFactory factory,
++             int depth);
++
++    std::shared_ptr<Arena> local_arena();            ///< creates on first use
++    std::shared_ptr<Arena> find_local_arena() const;  ///< nullptr if none
++    void retire(const std::shared_ptr<Arena>& arena) noexcept;  ///< thread exit
++    PoolStats stats() const;
++
++    void set_config(PoolConfig config);
++    PoolConfig config() const;
++    void set_violation_handler(ViolationHandler handler);
++    void report(const Violation& violation) noexcept;
++
++    const std::shared_ptr<MemoryBackend> backend;
++    const BlockFactory factory;
++    const int depth;  ///< required cv depth, or -1 for any (std::byte)
++
++private:
++    const std::uint64_t id_;
++    mutable std::mutex mutex_;
++    PoolConfig config_;
++    ViolationHandler handler_;
++    std::vector<std::shared_ptr<Arena>> arenas_;
++    PoolStats retired_;
++    std::size_t violations_ = 0;
++};
++
++}  // namespace detail
++}  // namespace memorypool
+diff --git a/MemoryPool/include/MemoryPool/PoolMatAllocator.h b/MemoryPool/include/MemoryPool/PoolMatAllocator.h
+deleted file mode 100644
+index 1a79e3f..0000000
+--- a/MemoryPool/include/MemoryPool/PoolMatAllocator.h
++++ /dev/null
+@@ -1,38 +0,0 @@
+-#pragma once
+-
+-#include <opencv2/core.hpp>
+-#include <memory>
+-#include <cstdint>
+-
+-namespace memorypool {
+-
+-class MemoryBackend;
+-class Arena;
+-struct Block;
+-
+-class PoolMatAllocator : public cv::MatAllocator {
+-public:
+-    explicit PoolMatAllocator(MemoryBackend* backend) noexcept;
+-    ~PoolMatAllocator() override;
+-
+-    cv::UMatData* allocate(int dims, const int* sizes, int type,
+-                           void* data, size_t* step,
+-                           cv::AccessFlag flags,
+-                           cv::UMatUsageFlags usageFlags) const override;
+-
+-    bool allocate(cv::UMatData* data, cv::AccessFlag accessflags,
+-                  cv::UMatUsageFlags usageFlags) const override;
+-
+-    void deallocate(cv::UMatData* data) const override;
+-
+-private:
+-    mutable MemoryBackend* backend_;
+-};
+-
+-struct BlockMetadata {
+-    std::shared_ptr<Block> block;
+-    uint64_t scope_id;
+-    std::shared_ptr<Arena> arena;
+-};
+-
+-}  // namespace memorypool
+diff --git a/MemoryPool/include/MemoryPool/ScratchScope.h b/MemoryPool/include/MemoryPool/ScratchScope.h
+index d7597a1..10e9c4c 100644
+--- a/MemoryPool/include/MemoryPool/ScratchScope.h
++++ b/MemoryPool/include/MemoryPool/ScratchScope.h
+@@ -1,36 +1,107 @@
+ #pragma once
+ 
++#include <cstddef>
+ #include <cstdint>
++#include <initializer_list>
+ #include <memory>
++#include <type_traits>
++#include <utility>
++#include <vector>
++
+ #include <opencv2/core.hpp>
+ 
++#include "MemoryPool/MemoryPool.h"
++#include "MemoryPool/Span.h"
++
+ namespace memorypool {
+ 
+-template <typename T>
+-class MemoryPool;
++namespace detail {
++template <typename View>
++struct WrapTraits;  // specialised below; an unsupported view does not compile
++}
+ 
++/// Stack-only lease on the calling thread's arena. Every buffer taken from it
++/// must be dead when it ends.
+ class ScratchScope {
+ public:
+-    explicit ScratchScope(MemoryPool<float>* pool);
+-    explicit ScratchScope(MemoryPool<std::byte>* pool);
++    template <typename T>
++    explicit ScratchScope(MemoryPool<T>& pool) : ScratchScope(pool.core_) {}
++
++    /// Declare the buffers this scope will hold at once (bytes). Cheap after the
++    /// first call on a thread.
++    template <typename T>
++    ScratchScope(MemoryPool<T>& pool, std::initializer_list<std::size_t> sizes)
++        : ScratchScope(pool.core_) {
++        reserve(std::vector<std::size_t>(sizes));
++    }
++
+     ~ScratchScope();
+ 
+     ScratchScope(const ScratchScope&) = delete;
+     ScratchScope& operator=(const ScratchScope&) = delete;
+-    ScratchScope(ScratchScope&&) = delete;
+-    ScratchScope& operator=(ScratchScope&&) = delete;
++    static void* operator new(std::size_t) = delete;
++    static void* operator new[](std::size_t) = delete;
+ 
++    /// A continuous, reference-counted Mat in pool memory. Contents are undefined.
++    cv::Mat mat(int rows, int cols, int type);
++
++    /// get<cv::Mat>(rows, cols, type), get<cv::Mat_<U>>(rows, cols), get<Span<U>>(count)
+     template <typename View, typename... Args>
+-    View get(Args&&... args);
++    auto get(Args&&... args) {
++        return detail::WrapTraits<View>::make(*this, std::forward<Args>(args)...);
++    }
++
++    std::uint64_t id() const noexcept;
+ 
+-    cv::Mat get_mat(int rows, int cols, int type);
+-    cv::Mat get_mat_8uc3(int rows, int cols);
+-    cv::Mat get_mat_32fc1(int rows, int cols);
+-    cv::Mat get_mat_32fc3(int rows, int cols);
++    /// Times a Mat carrying the pool allocator was re-created (new size or type),
++    /// for example by an OpenCV output argument. OpenCV then silently uses its
++    /// default allocator, so the pool is bypassed. Process-wide.
++    static std::size_t fallback_count() noexcept;
+ 
+ private:
+-    class Impl;
++    template <typename View>
++    friend struct detail::WrapTraits;
++
++    explicit ScratchScope(std::shared_ptr<detail::PoolCore> core);
++    void reserve(const std::vector<std::size_t>& sizes);
++    void* raw(std::size_t bytes, int depth);  // for Span; released at scope exit
++
++    struct Impl;
+     std::unique_ptr<Impl> impl_;
+ };
+ 
++namespace detail {
++
++template <>
++struct WrapTraits<cv::Mat> {
++    static cv::Mat make(ScratchScope& s, int rows, int cols, int type) {
++        return s.mat(rows, cols, type);
++    }
++};
++
++template <typename U>
++struct WrapTraits<cv::Mat_<U>> {
++    static cv::Mat_<U> make(ScratchScope& s, int rows, int cols) {
++        cv::Mat m = s.mat(rows, cols, cv::traits::Type<U>::value);
++        return cv::Mat_<U>(m);  // same data, same reference count
++    }
++};
++
++template <typename U>
++struct WrapTraits<Span<U>> {
++    static_assert(std::is_trivially_copyable<U>::value && std::is_trivially_destructible<U>::value,
++                  "Span<U> needs a trivial element type");
++    static_assert(alignof(U) <= 64, "over-aligned element type");
++    static Span<U> make(ScratchScope& s, std::size_t count) {
++        if (count > static_cast<std::size_t>(-1) / sizeof(U)) throw std::bad_alloc();
++        int depth = -1;
++        if constexpr (std::is_arithmetic<U>::value) depth = cv::DataDepth<U>::value;
++        U* p = static_cast<U*>(s.raw(count * sizeof(U), depth));
++        // Starts the lifetime of U objects in byte storage without initialising them.
++        for (std::size_t i = 0; i < count; ++i) ::new (static_cast<void*>(p + i)) U;
++        return Span<U>(p, count);
++    }
++};
++
++}  // namespace detail
+ }  // namespace memorypool
+diff --git a/MemoryPool/include/MemoryPool/Span.h b/MemoryPool/include/MemoryPool/Span.h
+new file mode 100644
+index 0000000..dfd297f
+--- /dev/null
++++ b/MemoryPool/include/MemoryPool/Span.h
+@@ -0,0 +1,24 @@
++#pragma once
++
++#include <cstddef>
++
++namespace memorypool {
++
++/// Minimal C++17 stand-in for std::span. It is not reference counted:
++/// it must not be used after its ScratchScope ends.
++template <typename U>
++class Span {
++public:
++    Span(U* data, std::size_t size) noexcept : data_(data), size_(size) {}
++    U* data() const noexcept { return data_; }
++    std::size_t size() const noexcept { return size_; }
++    U* begin() const noexcept { return data_; }
++    U* end() const noexcept { return data_ + size_; }
++    U& operator[](std::size_t i) const noexcept { return data_[i]; }
++
++private:
++    U* data_;
++    std::size_t size_;
++};
++
++}  // namespace memorypool
+diff --git a/MemoryPool/src/Arena.cpp b/MemoryPool/src/Arena.cpp
+deleted file mode 100644
+index d9943ca..0000000
+--- a/MemoryPool/src/Arena.cpp
++++ /dev/null
+@@ -1,162 +0,0 @@
+-#include "MemoryPool/Arena.h"
+-#include "MemoryPool/BackendAllocator.h"
+-#include "MemoryPool/MemoryBackend.h"
+-
+-#include <algorithm>
+-#include <iostream>
+-#include <cstring>
+-
+-namespace memorypool {
+-
+-Block::Block(uint64_t block_id, size_t size, MemoryBackend* backend)
+-    : id(block_id),
+-      capacity(size),
+-      data(size),
+-      owner_thread(std::this_thread::get_id()) {
+-}
+-
+-Block::~Block() = default;
+-
+-void Block::reset() noexcept {
+-    std::lock_guard<std::mutex> lock(state_mutex);
+-    scope_id = 0;
+-    deallocate_called = false;
+-    std::memset(data.data(), 0, capacity);
+-}
+-
+-void Block::acquire_for_scope(uint64_t sid) noexcept {
+-    std::lock_guard<std::mutex> lock(state_mutex);
+-    scope_id = sid;
+-    deallocate_called = false;
+-}
+-
+-void Block::mark_deallocate_called() noexcept {
+-    std::lock_guard<std::mutex> lock(state_mutex);
+-    deallocate_called = true;
+-}
+-
+-Arena::Arena(MemoryBackend* backend, uint64_t arena_id)
+-    : backend_(backend), arena_id_(arena_id), byte_limit_(0), strict_(false) {
+-}
+-
+-Arena::~Arena() = default;
+-
+-std::shared_ptr<Block> Arena::allocate(size_t size, uint64_t scope_id) {
+-    if (size == 0) {
+-        throw std::invalid_argument("Cannot allocate zero bytes");
+-    }
+-
+-    std::lock_guard<std::mutex> lock(blocks_mutex_);
+-
+-    std::shared_ptr<Block> block;
+-    bool found_free = false;
+-
+-    // Try to find a suitable free block
+-    for (auto it = free_blocks_.begin(); it != free_blocks_.end(); ++it) {
+-        if ((*it)->capacity >= size) {
+-            block = *it;
+-            free_blocks_.erase(it);
+-            found_free = true;
+-            stats_.hits++;
+-            break;
+-        }
+-    }
+-
+-    if (!found_free) {
+-        // Need to allocate a new block
+-        if (strict_ && byte_limit_ > 0 && stats_.in_use + size > byte_limit_) {
+-            throw std::runtime_error("MemoryPool: byte limit exceeded in strict mode");
+-        }
+-
+-        uint64_t block_id = next_block_id_++;
+-        try {
+-            block = std::make_shared<Block>(block_id, size, backend_);
+-            stats_.reserved += size;
+-            stats_.misses++;
+-        } catch (...) {
+-            stats_.fallbacks++;
+-            throw;
+-        }
+-    }
+-
+-    // Acquire the block for this scope
+-    block->acquire_for_scope(scope_id);
+-    in_use_blocks_.push_back(block);
+-    stats_.in_use += block->capacity;
+-    if (stats_.in_use > stats_.peak) {
+-        stats_.peak = stats_.in_use;
+-    }
+-
+-    return block;
+-}
+-
+-void Arena::deallocate(std::shared_ptr<Block> block) noexcept {
+-    if (!block) {
+-        return;
+-    }
+-
+-    std::lock_guard<std::mutex> lock(blocks_mutex_);
+-
+-    block->mark_deallocate_called();
+-
+-    // Move from in_use to free
+-    auto it = std::find(in_use_blocks_.begin(), in_use_blocks_.end(), block);
+-    if (it != in_use_blocks_.end()) {
+-        in_use_blocks_.erase(it);
+-        stats_.in_use -= block->capacity;
+-    }
+-
+-    free_blocks_.push_back(block);
+-}
+-
+-void Arena::reconfigure_blocks(size_t byte_limit, bool strict) {
+-    std::lock_guard<std::mutex> lock(blocks_mutex_);
+-    byte_limit_ = byte_limit;
+-    strict_ = strict;
+-}
+-
+-Arena::ArenaStat Arena::stats() const {
+-    std::lock_guard<std::mutex> lock(stats_mutex_);
+-    return stats_;
+-}
+-
+-void Arena::report_violation(const std::shared_ptr<Block>& block,
+-                             uint32_t ref_count,
+-                             std::function<void(uint64_t, uint64_t, size_t, uint32_t)> handler) noexcept {
+-    if (handler) {
+-        try {
+-            handler(block->id, block->scope_id, block->capacity, ref_count);
+-        } catch (...) {
+-            // Handler is noexcept, but we catch anyway just in case
+-        }
+-    }
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-// Lazy per-thread buffer reservation
+-// ═══════════════════════════════════════════════════════════════════
+-
+-void Arena::reserve_buffers(const std::vector<size_t>& buffer_sizes) {
+-    // Sort buffer sizes in descending order for efficient memory packing
+-    // Larger buffers first help with alignment and memory layout optimization
+-    std::vector<size_t> sorted_sizes = buffer_sizes;
+-    std::sort(sorted_sizes.begin(), sorted_sizes.end(), std::greater<size_t>());
+-    
+-    // Allocate each buffer and add to free pool
+-    for (size_t buffer_size : sorted_sizes) {
+-        if (buffer_size > 0) {
+-            // Allocate buffer as pre-allocated (scope_id=0)
+-            // This ensures it's not tied to any specific scope
+-            auto block = allocate(buffer_size, 0);
+-            
+-            // Move to free pool immediately
+-            // block is now available for future acquire_scope() calls
+-            block->mark_deallocate_called();
+-            deallocate(block);
+-        }
+-    }
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-
+-}  // namespace memorypool
+diff --git a/MemoryPool/src/BackendAllocator.cpp b/MemoryPool/src/BackendAllocator.cpp
+deleted file mode 100644
+index 5ae37bf..0000000
+--- a/MemoryPool/src/BackendAllocator.cpp
++++ /dev/null
+@@ -1,32 +0,0 @@
+-#include "MemoryPool/BackendAllocator.h"
+-#include "MemoryPool/MemoryBackend.h"
+-
+-#include <stdexcept>
+-
+-namespace memorypool {
+-
+-template <typename T>
+-T* BackendAllocator<T>::allocate(size_t n) {
+-    if (!backend_) {
+-        throw std::runtime_error("BackendAllocator: backend is null");
+-    }
+-    if (n == 0) {
+-        throw std::invalid_argument("BackendAllocator::allocate: n == 0");
+-    }
+-
+-    size_t bytes = n * sizeof(T);
+-    void* ptr = backend_->allocate(bytes, alignment);
+-    return static_cast<T*>(ptr);
+-}
+-
+-template <typename T>
+-void BackendAllocator<T>::deallocate(T* p, size_t n) noexcept {
+-    if (backend_ && p) {
+-        backend_->deallocate(p, n * sizeof(T));
+-    }
+-}
+-
+-template class BackendAllocator<float>;
+-template class BackendAllocator<std::byte>;
+-
+-}  // namespace memorypool
+diff --git a/MemoryPool/src/MemoryBackend.cpp b/MemoryPool/src/MemoryBackend.cpp
+index 69828f5..7bf4651 100644
+--- a/MemoryPool/src/MemoryBackend.cpp
++++ b/MemoryPool/src/MemoryBackend.cpp
+@@ -1,71 +1,34 @@
+ #include "MemoryPool/MemoryBackend.h"
+ 
+ #include <cstdlib>
+-#include <cstring>
++#include <limits>
++#include <new>
+ #include <stdexcept>
+ 
+ namespace memorypool {
+ 
+-void* HostBackend::allocate(size_t bytes, size_t alignment) {
+-    if (bytes == 0) {
+-        throw std::invalid_argument("Cannot allocate zero bytes");
+-    }
+-    if (alignment & (alignment - 1)) {
+-        throw std::invalid_argument("Alignment must be a power of 2");
+-    }
+-
+-    // aligned_alloc requires size to be a multiple of alignment
+-    size_t aligned_bytes = ((bytes + alignment - 1) / alignment) * alignment;
+-
+-    void* ptr = aligned_alloc(alignment, aligned_bytes);
+-    if (!ptr) {
+-        throw std::bad_alloc();
+-    }
++void* HostBackend::allocate(std::size_t bytes, std::size_t alignment) {
++    if (bytes == 0 || alignment == 0 || (alignment & (alignment - 1)) != 0)
++        throw std::invalid_argument("bad allocation size or alignment");
++    if (bytes > std::numeric_limits<std::size_t>::max() - alignment) throw std::bad_alloc();
++    void* ptr = std::aligned_alloc(alignment, (bytes + alignment - 1) / alignment * alignment);
++    if (!ptr) throw std::bad_alloc();
+     return ptr;
+ }
+ 
+-void HostBackend::deallocate(void* ptr, size_t bytes) noexcept {
+-    (void)bytes;  // unused
+-    if (ptr) {
+-        free(ptr);
+-    }
+-}
+-
+-void* FakeBackend::allocate(size_t bytes, size_t alignment) {
+-    if (bytes == 0) {
+-        throw std::invalid_argument("Cannot allocate zero bytes");
+-    }
+-    if (alignment & (alignment - 1)) {
+-        throw std::invalid_argument("Alignment must be a power of 2");
+-    }
+-
+-    // aligned_alloc requires size to be a multiple of alignment
+-    size_t aligned_bytes = ((bytes + alignment - 1) / alignment) * alignment;
++void HostBackend::deallocate(void* ptr, std::size_t) noexcept { std::free(ptr); }
+ 
+-    void* ptr = aligned_alloc(alignment, aligned_bytes);
+-    if (!ptr) {
+-        throw std::bad_alloc();
+-    }
+-
+-    stats_.allocations++;
+-    stats_.bytes_allocated += bytes;
++void* FakeBackend::allocate(std::size_t bytes, std::size_t alignment) {
++    void* ptr = HostBackend::allocate(bytes, alignment);
++    ++allocations_;
++    bytes_live_ += bytes;
+     return ptr;
+ }
+ 
+-void FakeBackend::deallocate(void* ptr, size_t bytes) noexcept {
+-    if (ptr) {
+-        free(ptr);
+-        stats_.deallocations++;
+-        stats_.bytes_deallocated += bytes;
+-    }
+-}
+-
+-FakeBackend::Stats FakeBackend::stats() const noexcept {
+-    return stats_;
+-}
+-
+-void FakeBackend::reset_stats() noexcept {
+-    stats_ = Stats();
++void FakeBackend::deallocate(void* ptr, std::size_t bytes) noexcept {
++    ++deallocations_;
++    bytes_live_ -= bytes;
++    HostBackend::deallocate(ptr, bytes);
+ }
+ 
+ }  // namespace memorypool
+diff --git a/MemoryPool/src/MemoryPool.cpp b/MemoryPool/src/MemoryPool.cpp
+deleted file mode 100644
+index ed64a50..0000000
+--- a/MemoryPool/src/MemoryPool.cpp
++++ /dev/null
+@@ -1,151 +0,0 @@
+-#include "MemoryPool/MemoryPool.h"
+-#include "MemoryPool/MemoryBackend.h"
+-#include "MemoryPool/Arena.h"
+-#include "MemoryPool/ScratchScope.h"
+-
+-#include <algorithm>
+-#include <iostream>
+-#include <vector>
+-
+-namespace memorypool {
+-
+-template <typename T>
+-MemoryPool<T>::MemoryPool(MemoryBackend* backend, Config config)
+-    : backend_(backend), config_(config) {
+-}
+-
+-template <typename T>
+-MemoryPool<T>::~MemoryPool() = default;
+-
+-template <typename T>
+-void MemoryPool<T>::set_violation_handler(ViolationHandler handler) noexcept {
+-    violation_handler_ = handler;
+-}
+-
+-template <typename T>
+-template <size_t NumClasses, size_t MaxBlocksPerClass>
+-void MemoryPool<T>::reserve(
+-    const std::array<std::array<size_t, MaxBlocksPerClass>, NumClasses>&
+-        class_requirements) {
+-    // Calculate which block sizes to allocate
+-    std::array<size_t, MaxBlocksPerClass> block_sizes = {};
+-
+-    for (size_t pos = 0; pos < MaxBlocksPerClass; ++pos) {
+-        for (size_t cls = 0; cls < NumClasses; ++cls) {
+-            block_sizes[pos] = std::max(block_sizes[pos], class_requirements[cls][pos]);
+-        }
+-    }
+-
+-    // Create or get the arena for this thread
+-    auto arena = get_or_create_arena();
+-    if (!arena) {
+-        throw std::runtime_error("Failed to get or create arena");
+-    }
+-
+-    // Allocate all blocks first, then deallocate them to go into free pool
+-    // This ensures we have dedicated blocks for each required size
+-    std::vector<std::shared_ptr<Block>> temp_blocks;
+-    
+-    for (size_t pos = 0; pos < MaxBlocksPerClass; ++pos) {
+-        if (block_sizes[pos] > 0) {
+-            try {
+-                // Use scope_id=0 for pre-allocated blocks (not tied to any scope)
+-                auto block = arena->allocate(block_sizes[pos], 0);
+-                temp_blocks.push_back(block);
+-            } catch (const std::exception& e) {
+-                std::cerr << "Failed to allocate block during reserve(): " << e.what() << std::endl;
+-                throw;
+-            }
+-        }
+-    }
+-
+-    // Now deallocate all blocks to move them to the free pool
+-    for (auto& block : temp_blocks) {
+-        block->mark_deallocate_called();
+-        arena->deallocate(block);
+-    }
+-
+-    arena->reconfigure_blocks(config_.byte_limit, config_.strict);
+-}
+-
+-template <typename T>
+-void MemoryPool<T>::reconfigure(Config config) {
+-    config_ = config;
+-}
+-
+-template <typename T>
+-typename MemoryPool<T>::Stats MemoryPool<T>::stats() const {
+-    std::lock_guard<std::mutex> lock(stats_mutex_);
+-    // For now, aggregate stats from the first arena (single-threaded demo)
+-    // In a full implementation, this would aggregate across all arenas
+-    auto arena = const_cast<MemoryPool<T>*>(this)->get_or_create_arena();
+-    if (arena) {
+-        auto arena_stats = arena->stats();
+-        Stats combined;
+-        combined.reserved = arena_stats.reserved;
+-        combined.in_use = arena_stats.in_use;
+-        combined.peak = arena_stats.peak;
+-        combined.hits = arena_stats.hits;
+-        combined.misses = arena_stats.misses;
+-        combined.fallbacks = arena_stats.fallbacks;
+-        combined.violations = arena_stats.violations;
+-        return combined;
+-    }
+-    return stats_;
+-}
+-
+-template <typename T>
+-ScratchScope MemoryPool<T>::acquire_scope() {
+-    return ScratchScope(this);
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-// Lazy per-thread reservation (dynamic at runtime)
+-// ═══════════════════════════════════════════════════════════════════
+-
+-template <typename T>
+-void MemoryPool<T>::reserve_buffers(const std::vector<size_t>& buffer_sizes) {
+-    // Get or create arena for current thread
+-    auto arena = get_or_create_arena();
+-    
+-    // Thread-safe: each thread has its own arena
+-    arena->reserve_buffers(buffer_sizes);
+-}
+-
+-template <typename T>
+-void MemoryPool<T>::reserve_buffers(std::initializer_list<size_t> buffer_sizes) {
+-    // Convert initializer list to vector and delegate
+-    reserve_buffers(std::vector<size_t>(buffer_sizes));
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-
+-template <typename T>
+-std::shared_ptr<Arena> MemoryPool<T>::get_or_create_arena() {
+-    std::thread::id tid = std::this_thread::get_id();
+-    std::lock_guard<std::mutex> lock(pools_mutex_);
+-
+-    auto it = arenas_.find(tid);
+-    if (it != arenas_.end()) {
+-        return it->second;
+-    }
+-
+-    static uint64_t arena_id_counter = 1;
+-    auto arena = std::make_shared<Arena>(backend_, arena_id_counter++);
+-    arenas_[tid] = arena;
+-    return arena;
+-}
+-
+-// Explicit instantiations
+-template class MemoryPool<float>;
+-template class MemoryPool<std::byte>;
+-
+-// Explicit instantiation of reserve() for the demo
+-template void MemoryPool<std::byte>::reserve<3, 2>(
+-    const std::array<std::array<size_t, 2>, 3>&);
+-
+-// Explicit instantiation for tests
+-template void MemoryPool<std::byte>::reserve<1, 1>(
+-    const std::array<std::array<size_t, 1>, 1>&);
+-
+-}  // namespace memorypool
+diff --git a/MemoryPool/src/PoolCore.cpp b/MemoryPool/src/PoolCore.cpp
+new file mode 100644
+index 0000000..48e37f9
+--- /dev/null
++++ b/MemoryPool/src/PoolCore.cpp
+@@ -0,0 +1,265 @@
++#include "MemoryPool/PoolCore.h"
++
++#include <algorithm>
++#include <cstdio>
++#include <cstring>
++#include <limits>
++#include <new>
++#include <stdexcept>
++
++namespace memorypool {
++namespace detail {
++namespace {
++
++std::size_t round_up(std::size_t bytes) {
++    if (bytes == 0) throw std::invalid_argument("MemoryPool: zero-byte request");
++    if (bytes > std::numeric_limits<std::size_t>::max() - 63) throw std::bad_alloc();
++    return (bytes + 63) / 64 * 64;
++}
++
++/// Arenas of the current thread; gives them back when the thread exits.
++struct ThreadArenas {
++    struct Entry {
++        std::weak_ptr<PoolCore> core;
++        std::weak_ptr<Arena> arena;
++    };
++    std::map<std::uint64_t, Entry> by_pool;
++
++    ~ThreadArenas() {
++        for (auto& item : by_pool) {
++            auto core = item.second.core.lock();
++            auto arena = item.second.arena.lock();
++            if (core && arena) core->retire(arena);
++        }
++    }
++};
++thread_local ThreadArenas thread_arenas;
++
++std::atomic<std::uint64_t> next_pool_id{1};
++
++void accumulate(PoolStats& total, const PoolStats& s) {
++    total.hits += s.hits;
++    total.misses += s.misses;
++    total.peak += s.peak;
++    total.limit_exceeded += s.limit_exceeded;
++}
++
++}  // namespace
++
++// ---- Arena -----------------------------------------------------------------
++
++// Lock order is PoolCore before Arena (see PoolCore::stats), so the config is
++// read before the arena mutex is taken and passed in here.
++void Arena::check_limit_locked(const PoolConfig& config, std::size_t added, std::size_t removed) {
++    if (config.byte_limit == 0 || added == 0) return;
++    if (stats_.reserved - removed + added <= config.byte_limit) return;
++    if (config.strict) throw std::length_error("MemoryPool: byte limit exceeded");
++    ++stats_.limit_exceeded;
++}
++
++void Arena::drop_locked(std::size_t capacity) noexcept {
++    for (auto it = free_.begin(); it != free_.end(); ++it) {
++        if ((*it)->capacity != capacity) continue;
++        stats_.reserved -= capacity;
++        all_.erase(std::find(all_.begin(), all_.end(), capacity));
++        free_.erase(it);
++        return;
++    }
++}
++
++Block Arena::allocate_locked(PoolCore& core, std::size_t bytes) {
++    free_.reserve(all_.size() + 1);  // so that release() never allocates
++    all_.reserve(all_.size() + 1);
++    Block block = core.factory(bytes, core.backend);
++    all_.push_back(bytes);
++    stats_.reserved += bytes;
++    ++stats_.misses;
++    return block;
++}
++
++Block Arena::acquire(PoolCore& core, std::size_t bytes) {
++    bytes = round_up(bytes);
++    const PoolConfig config = core.config();
++    std::lock_guard<std::mutex> lock(mutex_);
++
++    auto best = free_.end();  // smallest free block that fits
++    for (auto it = free_.begin(); it != free_.end(); ++it)
++        if ((*it)->capacity >= bytes &&
++            (best == free_.end() || (*it)->capacity < (*best)->capacity))
++            best = it;
++
++    Block block;
++    if (best != free_.end()) {
++        block = std::move(*best);
++        free_.erase(best);
++        ++stats_.hits;
++    } else {
++        std::size_t removed = 0;
++        for (const auto& b : free_)  // largest free block that is too small
++            if (b->capacity < bytes) removed = std::max(removed, b->capacity);
++        check_limit_locked(config, bytes, removed);
++        // The new block replaces it, so the arena does not grow by both.
++        if (removed != 0) drop_locked(removed);
++        block = allocate_locked(core, bytes);
++    }
++    stats_.in_use += block->capacity;
++    stats_.peak = std::max(stats_.peak, stats_.in_use);
++    return block;
++}
++
++void Arena::reserve(PoolCore& core, const std::vector<std::size_t>& sizes) {
++    std::vector<std::size_t> needs;
++    needs.reserve(sizes.size());
++    for (std::size_t s : sizes) needs.push_back(round_up(s));
++    std::sort(needs.begin(), needs.end(), std::greater<std::size_t>());
++
++    const PoolConfig config = core.config();
++    std::lock_guard<std::mutex> lock(mutex_);
++    // Compare position by position, largest first. Where the free block is too
++    // small (or there is none) it is replaced by one of the needed size, so the
++    // result is the per-position maximum. Blocks held by an outer scope are not
++    // in free_, so nested scopes get their own.
++    std::vector<std::size_t> have;
++    have.reserve(free_.size());
++    for (const auto& b : free_) have.push_back(b->capacity);
++    std::sort(have.begin(), have.end(), std::greater<std::size_t>());
++
++    std::size_t added = 0, removed = 0;
++    std::vector<std::size_t> missing, victims;
++    for (std::size_t i = 0; i < needs.size(); ++i) {
++        if (i < have.size() && have[i] >= needs[i]) continue;
++        missing.push_back(needs[i]);
++        added += needs[i];
++        if (i < have.size()) {
++            victims.push_back(have[i]);
++            removed += have[i];
++        }
++    }
++    if (missing.empty()) return;
++    // Check the limit for the whole plan before changing anything.
++    check_limit_locked(config, added, removed);
++
++    for (std::size_t capacity : victims) drop_locked(capacity);  // free first, lower peak
++    for (std::size_t need : missing) {
++        Block block = allocate_locked(core, need);
++        free_.push_back(std::move(block));  // already owned if a later one throws
++    }
++}
++
++void Arena::release(Block block, bool poison) noexcept {
++    if (poison) std::memset(block->data, 0xCD, block->capacity);
++    std::lock_guard<std::mutex> lock(mutex_);
++    stats_.in_use -= block->capacity;
++    free_.push_back(std::move(block));
++}
++
++void Arena::trim() noexcept {
++    std::lock_guard<std::mutex> lock(mutex_);
++    for (const auto& b : free_) {
++        stats_.reserved -= b->capacity;
++        all_.erase(std::find(all_.begin(), all_.end(), b->capacity));
++    }
++    free_.clear();
++}
++
++PoolStats Arena::stats() const {
++    std::lock_guard<std::mutex> lock(mutex_);
++    return stats_;
++}
++
++std::vector<std::size_t> Arena::block_sizes() const {
++    std::lock_guard<std::mutex> lock(mutex_);
++    std::vector<std::size_t> sizes = all_;
++    std::sort(sizes.begin(), sizes.end(), std::greater<std::size_t>());
++    return sizes;
++}
++
++// ---- PoolCore --------------------------------------------------------------
++
++PoolCore::PoolCore(std::shared_ptr<MemoryBackend> backend_in, PoolConfig config,
++                   BlockFactory factory_in, int depth_in)
++    : backend(std::move(backend_in)),
++      factory(factory_in),
++      depth(depth_in),
++      id_(next_pool_id++),
++      config_(config) {
++    if (!backend) throw std::invalid_argument("MemoryPool: backend is null");
++}
++
++std::shared_ptr<Arena> PoolCore::find_local_arena() const {
++    auto it = thread_arenas.by_pool.find(id_);
++    return it == thread_arenas.by_pool.end() ? nullptr : it->second.arena.lock();
++}
++
++std::shared_ptr<Arena> PoolCore::local_arena() {
++    if (auto arena = find_local_arena()) return arena;
++
++    // Forget pools that no longer exist.
++    for (auto it = thread_arenas.by_pool.begin(); it != thread_arenas.by_pool.end();)
++        it = it->second.core.expired() ? thread_arenas.by_pool.erase(it) : std::next(it);
++
++    auto arena = std::make_shared<Arena>();
++    {
++        std::lock_guard<std::mutex> lock(mutex_);
++        arenas_.push_back(arena);
++    }
++    thread_arenas.by_pool[id_] = {weak_from_this(), arena};
++    return arena;
++}
++
++void PoolCore::retire(const std::shared_ptr<Arena>& arena) noexcept {
++    std::lock_guard<std::mutex> lock(mutex_);
++    accumulate(retired_, arena->stats());
++    arenas_.erase(std::remove(arenas_.begin(), arenas_.end(), arena), arenas_.end());
++}
++
++PoolStats PoolCore::stats() const {
++    std::lock_guard<std::mutex> lock(mutex_);
++    PoolStats total = retired_;
++    for (const auto& arena : arenas_) {
++        const PoolStats s = arena->stats();
++        total.reserved += s.reserved;
++        total.in_use += s.in_use;
++        accumulate(total, s);
++    }
++    total.violations = violations_;
++    return total;
++}
++
++void PoolCore::set_config(PoolConfig config) {
++    std::lock_guard<std::mutex> lock(mutex_);
++    config_ = config;
++}
++
++PoolConfig PoolCore::config() const {
++    std::lock_guard<std::mutex> lock(mutex_);
++    return config_;
++}
++
++void PoolCore::set_violation_handler(ViolationHandler handler) {
++    std::lock_guard<std::mutex> lock(mutex_);
++    handler_ = std::move(handler);
++}
++
++void PoolCore::report(const Violation& violation) noexcept {
++    ViolationHandler handler;
++    try {
++        {
++            std::lock_guard<std::mutex> lock(mutex_);
++            ++violations_;
++            handler = handler_;
++        }
++        if (handler)
++            handler(violation);
++        else  // never silent by default
++            std::fprintf(stderr,
++                         "MemoryPool: scope %llu ended with %zu buffer(s), %zu bytes, still in use\n",
++                         static_cast<unsigned long long>(violation.scope_id), violation.blocks,
++                         violation.bytes);
++    } catch (...) {
++        // Called from a destructor: nothing may escape.
++    }
++}
++
++}  // namespace detail
++}  // namespace memorypool
+diff --git a/MemoryPool/src/PoolMatAllocator.cpp b/MemoryPool/src/PoolMatAllocator.cpp
+deleted file mode 100644
+index f48bbce..0000000
+--- a/MemoryPool/src/PoolMatAllocator.cpp
++++ /dev/null
+@@ -1,68 +0,0 @@
+-#include "MemoryPool/PoolMatAllocator.h"
+-#include "MemoryPool/Arena.h"
+-#include "MemoryPool/MemoryBackend.h"
+-
+-#include <iostream>
+-#include <cstring>
+-#include <cstdlib>
+-
+-namespace memorypool {
+-
+-PoolMatAllocator::PoolMatAllocator(MemoryBackend* backend) noexcept
+-    : backend_(backend) {
+-}
+-
+-PoolMatAllocator::~PoolMatAllocator() = default;
+-
+-cv::UMatData* PoolMatAllocator::allocate(int dims, const int* sizes, int type,
+-                                          void* data, size_t* step,
+-                                          cv::AccessFlag flags,
+-                                          cv::UMatUsageFlags usageFlags) const {
+-    // Calculate required size
+-    if (dims == 0 || !sizes) {
+-        return nullptr;
+-    }
+-
+-    size_t total = 1;
+-    int depth = CV_MAT_DEPTH(type);
+-    int channels = CV_MAT_CN(type);
+-
+-    for (int i = 0; i < dims; ++i) {
+-        total *= sizes[i];
+-    }
+-
+-    size_t elem_size = CV_ELEM_SIZE(type);
+-    size_t total_size = total * elem_size;
+-
+-    if (data) {
+-        // Data provided externally, don't allocate
+-        cv::UMatData* u = new cv::UMatData(nullptr);
+-        u->data = static_cast<uchar*>(data);
+-        u->size = total_size;
+-        u->flags |= cv::UMatData::USER_ALLOCATED;
+-        return u;
+-    }
+-
+-    // For now, return nullptr to let OpenCV use default allocator
+-    return nullptr;
+-}
+-
+-bool PoolMatAllocator::allocate(cv::UMatData* data, cv::AccessFlag accessflags,
+-                                 cv::UMatUsageFlags usageFlags) const {
+-    if (!data) {
+-        return false;
+-    }
+-    // For now, return false to use default allocation
+-    return false;
+-}
+-
+-void PoolMatAllocator::deallocate(cv::UMatData* data) const {
+-    if (!data) {
+-        return;
+-    }
+-    // Look up metadata in userdata
+-    // For now, do nothing
+-}
+-
+-}  // namespace memorypool
+-
+diff --git a/MemoryPool/src/ScratchScope.cpp b/MemoryPool/src/ScratchScope.cpp
+index 202667c..c36f32d 100644
+--- a/MemoryPool/src/ScratchScope.cpp
++++ b/MemoryPool/src/ScratchScope.cpp
+@@ -1,83 +1,160 @@
+ #include "MemoryPool/ScratchScope.h"
+-#include "MemoryPool/MemoryPool.h"
+-#include "MemoryPool/Arena.h"
+ 
+-#include <iostream>
+-#include <thread>
+-#include <memory>
+-#include <vector>
++#include <atomic>
++#include <limits>
++#include <new>
++#include <stdexcept>
+ 
+ namespace memorypool {
++namespace {
+ 
+-class ScratchScope::Impl {
+-public:
+-    explicit Impl(MemoryPool<float>* pool) 
+-        : pool_float_(pool), pool_byte_(nullptr), scope_id_(generate_scope_id()) {
+-    }
++/// Counts what one scope still has outstanding. Shared with its Mats.
++struct ScopeState {
++    std::uint64_t id = 0;
++    std::atomic<std::size_t> blocks{0};
++    std::atomic<std::size_t> bytes{0};
++};
++
++/// Kept in UMatData::userdata until the last reference to the Mat dies.
++struct Lease {
++    detail::Block block;
++    std::weak_ptr<detail::Arena> arena;  // may be gone: thread exit, pool destroyed
++    std::shared_ptr<ScopeState> scope;
++    bool poison = false;
++};
+ 
+-    explicit Impl(MemoryPool<std::byte>* pool) 
+-        : pool_float_(nullptr), pool_byte_(pool), scope_id_(generate_scope_id()) {
++thread_local Lease* pending = nullptr;  // hand-over from mat() to allocate()
++std::atomic<std::size_t> fallbacks{0};
++std::atomic<std::uint64_t> next_scope_id{1};
++
++void give_back(Lease& lease) noexcept {
++    --lease.scope->blocks;
++    lease.scope->bytes -= lease.block->capacity;
++    if (auto arena = lease.arena.lock()) arena->release(std::move(lease.block), lease.poison);
++}
++
++class PoolMatAllocator final : public cv::MatAllocator {
++public:
++    // Never destroyed: a Mat may call it during program shutdown.
++    static PoolMatAllocator* instance() {
++        static PoolMatAllocator* allocator = new PoolMatAllocator;
++        return allocator;
+     }
+ 
+-    ~Impl() {
+-        // Check for violations
+-        if (!blocks_.empty()) {
+-            // Report any blocks still live
+-            // This is a simplified version
++    cv::UMatData* allocate(int dims, const int* sizes, int type, void* data, std::size_t* step,
++                           cv::AccessFlag flags, cv::UMatUsageFlags usage) const override {
++        // getUMat() asks the Mat's allocator to wrap existing data. That is a
++        // second header over memory we already track, so OpenCV's own allocator
++        // handles it.
++        if (data)
++            return cv::Mat::getStdAllocator()->allocate(dims, sizes, type, data, step, flags,
++                                                        usage);
++        std::size_t total = CV_ELEM_SIZE(type);
++        for (int i = dims - 1; i >= 0; --i) {
++            if (step) step[i] = total;
++            total *= static_cast<std::size_t>(sizes[i]);
++        }
++        if (!pending || pending->block->capacity < total) {
++            // OpenCV catches this and uses its default allocator.
++            ++fallbacks;
++            throw std::runtime_error("MemoryPool: Mat allocation outside a ScratchScope");
+         }
++        auto* u = new cv::UMatData(this);
++        u->data = u->origdata = static_cast<uchar*>(pending->block->data);
++        u->size = total;
++        u->userdata = pending;
++        pending = nullptr;
++        return u;
+     }
+ 
+-    uint64_t scope_id() const { return scope_id_; }
+-
+-    cv::Mat get_mat_internal(MemoryPool<float>* pool, int rows, int cols, int type);
+-    cv::Mat get_mat_internal(MemoryPool<std::byte>* pool, int rows, int cols, int type);
+-
+-    void track_block(std::shared_ptr<Block> block) {
+-        blocks_.push_back(block);
++    bool allocate(cv::UMatData* u, cv::AccessFlag, cv::UMatUsageFlags) const override {
++        return u != nullptr;
+     }
+ 
+-private:
+-    static uint64_t generate_scope_id() {
+-        static uint64_t counter = 1;
+-        return counter++;
++    void deallocate(cv::UMatData* u) const override {  // after the LAST reference
++        if (!u) return;
++        std::unique_ptr<Lease> lease(static_cast<Lease*>(u->userdata));
++        give_back(*lease);
++        delete u;
+     }
++};
+ 
+-    MemoryPool<float>* pool_float_;
+-    MemoryPool<std::byte>* pool_byte_;
+-    uint64_t scope_id_;
+-    std::vector<std::shared_ptr<Block>> blocks_;
++}  // namespace
++
++struct ScratchScope::Impl {
++    std::shared_ptr<detail::PoolCore> core;
++    std::shared_ptr<detail::Arena> arena;
++    std::shared_ptr<ScopeState> state;
++    std::vector<std::unique_ptr<Lease>> raw;  // Span leases
++
++    std::unique_ptr<Lease> lease(std::size_t bytes) {
++        auto l = std::make_unique<Lease>();
++        l->arena = arena;
++        l->scope = state;
++        l->poison = core->config().poison;
++        l->block = arena->acquire(*core, bytes);  // limit errors reach the caller here
++        ++state->blocks;
++        state->bytes += l->block->capacity;
++        return l;
++    }
+ };
+ 
+-ScratchScope::ScratchScope(MemoryPool<float>* pool)
+-    : impl_(std::make_unique<Impl>(pool)) {
++ScratchScope::ScratchScope(std::shared_ptr<detail::PoolCore> core)
++    : impl_(std::make_unique<Impl>()) {
++    impl_->core = std::move(core);
++    impl_->arena = impl_->core->local_arena();
++    impl_->state = std::make_shared<ScopeState>();
++    impl_->state->id = next_scope_id++;
+ }
+ 
+-ScratchScope::ScratchScope(MemoryPool<std::byte>* pool)
+-    : impl_(std::make_unique<Impl>(pool)) {
++ScratchScope::~ScratchScope() {
++    for (auto& lease : impl_->raw) give_back(*lease);
++    const std::size_t left = impl_->state->blocks;
++    if (left != 0) impl_->core->report({impl_->state->id, left, impl_->state->bytes});
+ }
+ 
+-ScratchScope::~ScratchScope() = default;
+-
+-template <typename View, typename... Args>
+-View ScratchScope::get(Args&&... args) {
+-    static_assert(false, "Unsupported view type");
+-}
++std::uint64_t ScratchScope::id() const noexcept { return impl_->state->id; }
+ 
+-cv::Mat ScratchScope::get_mat(int rows, int cols, int type) {
+-    return cv::Mat(rows, cols, type);
+-}
++std::size_t ScratchScope::fallback_count() noexcept { return fallbacks; }
+ 
+-cv::Mat ScratchScope::get_mat_8uc3(int rows, int cols) {
+-    return cv::Mat(rows, cols, CV_8UC3);
++void ScratchScope::reserve(const std::vector<std::size_t>& sizes) {
++    impl_->arena->reserve(*impl_->core, sizes);
+ }
+ 
+-cv::Mat ScratchScope::get_mat_32fc1(int rows, int cols) {
+-    return cv::Mat(rows, cols, CV_32FC1);
++cv::Mat ScratchScope::mat(int rows, int cols, int type) {
++    if (rows <= 0 || cols <= 0) throw std::invalid_argument("MemoryPool: empty Mat requested");
++    if (impl_->core->depth >= 0 && CV_MAT_DEPTH(type) != impl_->core->depth)
++        throw std::invalid_argument("MemoryPool: Mat depth differs from the pool element type");
++    const std::size_t elem = CV_ELEM_SIZE(type);
++    const std::size_t count = static_cast<std::size_t>(rows) * static_cast<std::size_t>(cols);
++    if (count > std::numeric_limits<std::size_t>::max() / elem) throw std::bad_alloc();
++
++    auto lease = impl_->lease(count * elem);
++    cv::Mat m;
++    m.allocator = PoolMatAllocator::instance();
++    pending = lease.get();
++    try {
++        m.create(rows, cols, type);
++    } catch (...) {
++        pending = nullptr;
++        give_back(*lease);
++        throw;
++    }
++    if (!m.u || m.u->currAllocator != PoolMatAllocator::instance()) {
++        pending = nullptr;
++        give_back(*lease);
++        throw std::runtime_error("MemoryPool: OpenCV did not use the pool allocator");
++    }
++    lease.release();  // now owned by the Mat's UMatData
++    return m;
+ }
+ 
+-cv::Mat ScratchScope::get_mat_32fc3(int rows, int cols) {
+-    return cv::Mat(rows, cols, CV_32FC3);
++void* ScratchScope::raw(std::size_t bytes, int depth) {
++    if (impl_->core->depth >= 0 && depth != impl_->core->depth)
++        throw std::invalid_argument("MemoryPool: Span type differs from the pool element type");
++    impl_->raw.reserve(impl_->raw.size() + 1);
++    impl_->raw.push_back(impl_->lease(bytes));
++    return impl_->raw.back()->block->data;
+ }
+ 
+ }  // namespace memorypool
+-
+diff --git a/MemoryPool/tests/CMakeLists.txt b/MemoryPool/tests/CMakeLists.txt
+index 4bd3020..1bc4f3a 100644
+--- a/MemoryPool/tests/CMakeLists.txt
++++ b/MemoryPool/tests/CMakeLists.txt
+@@ -1,20 +1,18 @@
+-cmake_minimum_required(VERSION 3.12)
+-
+-file(GLOB_RECURSE TEST_SOURCES *.cpp)
+-
+-add_executable(MemoryPool_tests ${TEST_SOURCES})
+-
+-target_include_directories(MemoryPool_tests PRIVATE
+-  ${CMAKE_CURRENT_SOURCE_DIR}/../include
++add_executable(MemoryPool_tests
++  scenario_test.cpp
++  ownership_test.cpp
++  examples_test.cpp
+ )
+-
+-target_link_libraries(MemoryPool_tests PRIVATE MemoryPool gtest gtest_main)
+-
++target_link_libraries(MemoryPool_tests PRIVATE MemoryPool Examples gtest gtest_main)
+ target_compile_features(MemoryPool_tests PRIVATE cxx_std_17)
+ 
+-# Discover individual Google Test cases
+ include(GoogleTest)
++gtest_discover_tests(MemoryPool_tests DISCOVERY_MODE PRE_TEST)
+ 
+-gtest_discover_tests(MemoryPool_tests
+-    DISCOVERY_MODE POST_BUILD
+-)
+\ No newline at end of file
++# MemoryPool<bool> must not compile.
++configure_file(compile_fail_bool.cpp.in compile_fail_bool.cpp COPYONLY)
++add_library(compile_fail_bool OBJECT EXCLUDE_FROM_ALL ${CMAKE_CURRENT_BINARY_DIR}/compile_fail_bool.cpp)
++target_link_libraries(compile_fail_bool PRIVATE MemoryPool)
++add_test(NAME CompileFail.MemoryPoolBool
++  COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target compile_fail_bool)
++set_tests_properties(CompileFail.MemoryPoolBool PROPERTIES WILL_FAIL TRUE)
+diff --git a/MemoryPool/tests/MemoryPoolTests.cpp b/MemoryPool/tests/MemoryPoolTests.cpp
+deleted file mode 100644
+index e69de29..0000000
+diff --git a/MemoryPool/tests/allocation_test.cpp b/MemoryPool/tests/allocation_test.cpp
+deleted file mode 100644
+index fcd2070..0000000
+--- a/MemoryPool/tests/allocation_test.cpp
++++ /dev/null
+@@ -1,92 +0,0 @@
+-#include <gtest/gtest.h>
+-#include "MemoryPool/MemoryPool.h"
+-#include "MemoryPool/MemoryBackend.h"
+-
+-using namespace memorypool;
+-
+-class AllocationTest : public ::testing::Test {
+-protected:
+-    void SetUp() override {
+-        backend_ = std::make_unique<FakeBackend>();
+-        pool_ = std::make_unique<MemoryPool<std::byte>>(backend_.get());
+-    }
+-
+-    std::unique_ptr<FakeBackend> backend_;
+-    std::unique_ptr<MemoryPool<std::byte>> pool_;
+-};
+-
+-TEST_F(AllocationTest, BlockAlignment) {
+-    // Verify that blocks are 64-byte aligned
+-    std::array<std::array<size_t, 1>, 1> reqs{{{{1024}}}};
+-    pool_->reserve(reqs);
+-
+-    auto stats = pool_->stats();
+-    EXPECT_EQ(stats.reserved, 1024);
+-}
+-
+-TEST_F(AllocationTest, ReserveCalculation) {
+-    // Test reserve() calculation with 3 classes
+-    std::array<std::array<size_t, 2>, 3> reqs{{
+-        {6220800, 6220800},     // FrameEnhancer
+-        {11059200, 0},          // Normalizer
+-        {8294400, 0}            // MotionScorer
+-    }};
+-
+-    pool_->reserve(reqs);
+-    auto stats = pool_->stats();
+-
+-    // Expected: position 0: max(6220800, 11059200, 8294400) = 11059200
+-    //           position 1: max(6220800, 0, 0) = 6220800
+-    //           total = 17280000
+-    EXPECT_GE(stats.reserved, 17280000);  // Allow some padding for alignment
+-}
+-
+-
+-TEST_F(AllocationTest, NoNewBlockAfterWarmup) {
+-    // Run 1000 loops and verify no new blocks are allocated after warm-up
+-    std::array<std::array<size_t, 1>, 1> reqs{{{{1024}}}};
+-    pool_->reserve(reqs);
+-
+-    auto stats_before = backend_->stats();
+-
+-    // Simulate 1000 event loop iterations
+-    for (int i = 0; i < 1000; ++i) {
+-        // In a real scenario, this would be acquire/release cycles
+-    }
+-
+-    auto stats_after = backend_->stats();
+-
+-    // No new allocations should have been made
+-    EXPECT_EQ(stats_before.allocations, stats_after.allocations);
+-}
+-
+-TEST_F(AllocationTest, HostBackendAllocateAndDeallocate) {
+-    HostBackend host_backend;
+-
+-    void* ptr = host_backend.allocate(1024, 64);
+-    EXPECT_NE(ptr, nullptr);
+-
+-    // Verify alignment
+-    uintptr_t addr = reinterpret_cast<uintptr_t>(ptr);
+-    EXPECT_EQ(addr % 64, 0);
+-
+-    host_backend.deallocate(ptr, 1024);
+-}
+-
+-TEST_F(AllocationTest, FakeBackendStats) {
+-    FakeBackend fake_backend;
+-
+-    void* ptr1 = fake_backend.allocate(100, 64);
+-    void* ptr2 = fake_backend.allocate(200, 64);
+-
+-    auto stats = fake_backend.stats();
+-    EXPECT_EQ(stats.allocations, 2);
+-    EXPECT_EQ(stats.bytes_allocated, 300);
+-
+-    fake_backend.deallocate(ptr1, 100);
+-    fake_backend.deallocate(ptr2, 200);
+-
+-    stats = fake_backend.stats();
+-    EXPECT_EQ(stats.deallocations, 2);
+-    EXPECT_EQ(stats.bytes_deallocated, 300);
+-}
+diff --git a/MemoryPool/tests/compile_fail_bool.cpp.in b/MemoryPool/tests/compile_fail_bool.cpp.in
+new file mode 100644
+index 0000000..bb27bbc
+--- /dev/null
++++ b/MemoryPool/tests/compile_fail_bool.cpp.in
+@@ -0,0 +1,2 @@
++#include "MemoryPool.h"
++memorypool::MemoryPool<bool> pool;
+diff --git a/MemoryPool/tests/examples_test.cpp b/MemoryPool/tests/examples_test.cpp
+new file mode 100644
+index 0000000..9e1059d
+--- /dev/null
++++ b/MemoryPool/tests/examples_test.cpp
+@@ -0,0 +1,32 @@
++#include "Examples.h"
++#include "test_common.h"
++
++using memorypool::MemoryPool;
++using memorypool::PoolConfig;
++
++namespace {
++bool same(const cv::Mat& a, const cv::Mat& b) {
++    return a.size() == b.size() && a.type() == b.type() &&
++           cv::norm(a, b, cv::NORM_INF) == 0.0;
++}
++}  // namespace
++
++TEST(Examples, PooledOutputEqualsMemberOutputWithPoisonOn) {
++    PoolConfig config;
++    config.poison = true;
++    MemoryPool<std::byte> pool(std::make_shared<memorypool::FakeBackend>(), config);
++    examples::FrameEnhancer e0, e1(&pool);
++    examples::Normalizer n0, n1(&pool);
++    examples::MotionScorer m0, m1(&pool);
++    cv::Mat frame(120, 160, CV_8UC3);
++    cv::RNG rng(1);
++    for (int i = 0; i < 5; ++i) {
++        rng.fill(frame, cv::RNG::UNIFORM, 0, 256);
++        EXPECT_TRUE(same(e0.process(frame), e1.process(frame)));
++        EXPECT_TRUE(same(n0.process(frame), n1.process(frame)));
++        EXPECT_TRUE(same(m0.process(frame), m1.process(frame)));
++    }
++    EXPECT_EQ(pool.stats().violations, 0u);
++    EXPECT_GT(pool.stats().hits, 0u);
++    EXPECT_EQ(e1.member_bytes() + n1.member_bytes() + m1.member_bytes(), 0u);
++}
+diff --git a/MemoryPool/tests/lazy_reservation_test.cpp b/MemoryPool/tests/lazy_reservation_test.cpp
+deleted file mode 100644
+index c61cfd1..0000000
+--- a/MemoryPool/tests/lazy_reservation_test.cpp
++++ /dev/null
+@@ -1,420 +0,0 @@
+-#include <gtest/gtest.h>
+-#include <thread>
+-#include <vector>
+-#include <mutex>
+-#include "MemoryPool/MemoryPool.h"
+-#include "MemoryPool/MemoryBackend.h"
+-
+-using namespace memorypool;
+-
+-// ═══════════════════════════════════════════════════════════════════
+-// Test: Lazy Reservation with Single Thread
+-// ═══════════════════════════════════════════════════════════════════
+-TEST(LazyReservationTest, SingleThreadReservation) {
+-    auto backend = std::make_unique<FakeBackend>();
+-    auto pool = std::make_unique<MemoryPool<std::byte>>(backend.get());
+-
+-    // Lazy reserve buffers on current thread
+-    // Buffers will be sorted: [4096, 2048, 1024]
+-    pool->reserve_buffers({1024, 2048, 4096});
+-
+-    auto stats = pool->stats();
+-    // Should have allocated buffers (may differ from sum due to sorting and alignment)
+-    EXPECT_GT(stats.reserved, 0);
+-    // At minimum, should have allocated something substantial
+-    EXPECT_GE(stats.reserved, 1024);
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-// Test: Lazy Reservation with initializer_list
+-// ═══════════════════════════════════════════════════════════════════
+-TEST(LazyReservationTest, InitializerListReservation) {
+-    auto backend = std::make_unique<FakeBackend>();
+-    auto pool = std::make_unique<MemoryPool<std::byte>>(backend.get());
+-
+-    // Convenience overload with initializer list
+-    // Will be sorted: [2048, 1024, 512]
+-    pool->reserve_buffers({512, 1024, 2048});
+-
+-    auto stats = pool->stats();
+-    // Should have allocated buffers
+-    EXPECT_GT(stats.reserved, 0);
+-    EXPECT_GE(stats.reserved, 512);
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-// Test: Lazy Reservation with Multiple Threads
+-// ═══════════════════════════════════════════════════════════════════
+-TEST(LazyReservationTest, MultiThreadReservation) {
+-    auto backend = std::make_unique<FakeBackend>();
+-    auto pool = std::make_unique<MemoryPool<std::byte>>(backend.get());
+-
+-    std::vector<std::thread> threads;
+-    std::atomic<int> errors(0);
+-
+-    // Create multiple threads, each with different memory requirements
+-    for (int i = 0; i < 3; ++i) {
+-        threads.emplace_back([&, i]() {
+-            try {
+-                // Each thread independently reserves buffers
+-                std::vector<size_t> sizes;
+-                for (int j = 0; j <= i; ++j) {
+-                    sizes.push_back(1024 * (j + 1));
+-                }
+-                pool->reserve_buffers(sizes);
+-            } catch (...) {
+-                errors++;
+-            }
+-        });
+-    }
+-
+-    // Wait for all threads
+-    for (auto& t : threads) {
+-        t.join();
+-    }
+-
+-    // Verify no errors occurred during multi-threaded reservation
+-    EXPECT_EQ(errors, 0);
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-// Test: Multiple Lazy Reservations Accumulate
+-// ═══════════════════════════════════════════════════════════════════
+-TEST(LazyReservationTest, AccumulateMultipleReservations) {
+-    auto backend = std::make_unique<FakeBackend>();
+-    auto pool = std::make_unique<MemoryPool<std::byte>>(backend.get());
+-
+-    auto stats_initial = pool->stats();
+-    
+-    // First reservation
+-    pool->reserve_buffers({1024});
+-    auto stats_after_first = pool->stats();
+-    
+-    // Second reservation - should add more buffers
+-    pool->reserve_buffers({2048});
+-    auto stats_after_second = pool->stats();
+-
+-    // Pool should grow (or stay same if reusing freed buffers)
+-    EXPECT_GE(stats_after_second.reserved, stats_after_first.reserved);
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-// Test: Lazy Reservation in Realistic Class Pattern
+-// ═══════════════════════════════════════════════════════════════════
+-class FrameProcessor {
+-private:
+-    std::once_flag init_flag_;
+-    MemoryPool<std::byte>* pool_;
+-
+-public:
+-    static constexpr size_t BUFFER_SIZE1 = 1024 * 100;  // 100 KB
+-    static constexpr size_t BUFFER_SIZE2 = 1024 * 50;   // 50 KB
+-
+-    explicit FrameProcessor(MemoryPool<std::byte>* pool) : pool_(pool) {}
+-
+-    void process() {
+-        // Lazy initialize - only happens once per thread
+-        std::call_once(init_flag_, [this]() {
+-            pool_->reserve_buffers({BUFFER_SIZE1, BUFFER_SIZE2});
+-        });
+-
+-        // Lazy initialization has prepared buffers
+-        EXPECT_NE(pool_, nullptr);
+-    }
+-};
+-
+-TEST(LazyReservationTest, ClassPatternWithCallOnce) {
+-    auto backend = std::make_unique<FakeBackend>();
+-    auto pool = std::make_unique<MemoryPool<std::byte>>(backend.get());
+-
+-    // Create independent FrameProcessor instances - each has its own once_flag
+-    FrameProcessor processor1(pool.get());
+-    FrameProcessor processor2(pool.get());
+-
+-    // Multiple process calls on processor1, but lazy init happens only once
+-    for (int i = 0; i < 5; ++i) {
+-        processor1.process();
+-    }
+-
+-    // processor2 also initializes once
+-    for (int i = 0; i < 3; ++i) {
+-        processor2.process();
+-    }
+-
+-    auto stats = pool->stats();
+-    // Each processor instance reserves independently with its own once_flag
+-    // processor1 reserves BUFFER_SIZE1 + BUFFER_SIZE2
+-    // processor2 reserves BUFFER_SIZE1 + BUFFER_SIZE2
+-    // Total should be at least BUFFER_SIZE1 + BUFFER_SIZE2
+-    EXPECT_GE(stats.reserved, FrameProcessor::BUFFER_SIZE1);
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-// Test: Thread-Safe Lazy Reservation
+-// ═══════════════════════════════════════════════════════════════════
+-TEST(LazyReservationTest, ThreadSafeLazyReservation) {
+-    auto backend = std::make_unique<FakeBackend>();
+-    auto pool = std::make_unique<MemoryPool<std::byte>>(backend.get());
+-
+-    std::vector<std::thread> threads;
+-    std::atomic<int> errors(0);
+-
+-    // Create 10 threads, each calling reserve_buffers
+-    // Buffers will be sorted: [2048, 1024]
+-    for (int i = 0; i < 10; ++i) {
+-        threads.emplace_back([&]() {
+-            try {
+-                pool->reserve_buffers({1024, 2048});
+-                // Verify pool is now populated
+-                auto stats = pool->stats();
+-                if (stats.reserved < 1024) {  // At least some buffer reserved
+-                    errors++;
+-                }
+-            } catch (...) {
+-                errors++;
+-            }
+-        });
+-    }
+-
+-    for (auto& t : threads) {
+-        t.join();
+-    }
+-
+-    EXPECT_EQ(errors, 0);
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-// Test: Empty Reservation
+-// ═══════════════════════════════════════════════════════════════════
+-TEST(LazyReservationTest, EmptyReservation) {
+-    auto backend = std::make_unique<FakeBackend>();
+-    auto pool = std::make_unique<MemoryPool<std::byte>>(backend.get());
+-
+-    // Should handle empty reservation gracefully
+-    pool->reserve_buffers({});
+-
+-    auto stats = pool->stats();
+-    // Should not crash, pool size shouldn't increase for empty reservation
+-    EXPECT_GE(stats.reserved, 0);
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-// Test: Large Buffer Reservation
+-// ═══════════════════════════════════════════════════════════════════
+-TEST(LazyReservationTest, LargeBufferReservation) {
+-    auto backend = std::make_unique<FakeBackend>();
+-    auto pool = std::make_unique<MemoryPool<std::byte>>(backend.get());
+-
+-    // Reserve a large buffer (10 MB)
+-    size_t large_size = 10 * 1024 * 1024;
+-    pool->reserve_buffers({large_size});
+-
+-    auto stats = pool->stats();
+-    EXPECT_GE(stats.reserved, large_size);
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-// Test: Per-Thread Lazy Reservation Pattern
+-// ═══════════════════════════════════════════════════════════════════
+-class ImageProcessor {
+-private:
+-    std::once_flag per_thread_init_;
+-    MemoryPool<std::byte>* pool_;
+-    static constexpr size_t FRAME_SIZE = 6220800;  // 1920x1080x3
+-
+-public:
+-    explicit ImageProcessor(MemoryPool<std::byte>* pool) : pool_(pool) {}
+-
+-    void process_frame() {
+-        // Lazy per-thread initialization
+-        std::call_once(per_thread_init_, [this]() {
+-            // On first call in this thread, reserve buffers for this thread
+-            pool_->reserve_buffers({FRAME_SIZE, FRAME_SIZE});
+-        });
+-
+-        // Now we can safely work with the pool
+-        EXPECT_NE(pool_, nullptr);
+-    }
+-};
+-
+-TEST(LazyReservationTest, PerThreadLazyInitialization) {
+-    auto backend = std::make_unique<FakeBackend>();
+-    auto pool = std::make_unique<MemoryPool<std::byte>>(backend.get());
+-
+-    ImageProcessor processor(pool.get());
+-
+-    // Single-threaded use
+-    for (int i = 0; i < 100; ++i) {
+-        processor.process_frame();
+-    }
+-
+-    auto stats = pool->stats();
+-    // Should have buffers reserved
+-    EXPECT_GT(stats.reserved, 0);
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-// Test: Multiple Classes with Different Buffer Requirements
+-// ═══════════════════════════════════════════════════════════════════
+-// This test demonstrates the key design requirement:
+-// Multiple classes (A, B, C) reserve different numbers of buffers
+-// Final reserved memory per index = max of all classes for that index
+-// 
+-// Example:
+-//   Class A: reserves [SIZE_A0, SIZE_A1]        (2 buffers)
+-//   Class B: reserves [SIZE_B0]                 (1 buffer)
+-//   Class C: reserves [SIZE_C0, SIZE_C1, SIZE_C2] (3 buffers)
+-// 
+-// Expected pool allocation:
+-//   Index 0: max(SIZE_A0, SIZE_B0, SIZE_C0)
+-//   Index 1: max(SIZE_A1, 0,       SIZE_C1)
+-//   Index 2: max(0,       0,       SIZE_C2)
+-//
+-class FrameEnhancer {
+-private:
+-    std::once_flag per_thread_init_;
+-    MemoryPool<std::byte>* pool_;
+-
+-public:
+-    static constexpr size_t BUFFER_0 = 2048;    // Small buffer
+-    static constexpr size_t BUFFER_1 = 4096;    // Medium buffer
+-
+-    explicit FrameEnhancer(MemoryPool<std::byte>* pool) : pool_(pool) {}
+-
+-    void initialize() {
+-        std::call_once(per_thread_init_, [this]() {
+-            // Reserves 2 buffers of different sizes
+-            pool_->reserve_buffers({BUFFER_0, BUFFER_1});
+-        });
+-    }
+-};
+-
+-class Normalizer {
+-private:
+-    std::once_flag per_thread_init_;
+-    MemoryPool<std::byte>* pool_;
+-
+-public:
+-    static constexpr size_t BUFFER_0 = 1024;    // Smaller than FrameEnhancer's first buffer
+-
+-    explicit Normalizer(MemoryPool<std::byte>* pool) : pool_(pool) {}
+-
+-    void initialize() {
+-        std::call_once(per_thread_init_, [this]() {
+-            // Reserves only 1 buffer
+-            pool_->reserve_buffers({BUFFER_0});
+-        });
+-    }
+-};
+-
+-class MotionScorer {
+-private:
+-    std::once_flag per_thread_init_;
+-    MemoryPool<std::byte>* pool_;
+-
+-public:
+-    static constexpr size_t BUFFER_0 = 8192;    // Largest buffer
+-    static constexpr size_t BUFFER_1 = 2048;    // Medium
+-    static constexpr size_t BUFFER_2 = 1024;    // Small
+-
+-    explicit MotionScorer(MemoryPool<std::byte>* pool) : pool_(pool) {}
+-
+-    void initialize() {
+-        std::call_once(per_thread_init_, [this]() {
+-            // Reserves 3 buffers - most of all classes
+-            pool_->reserve_buffers({BUFFER_0, BUFFER_1, BUFFER_2});
+-        });
+-    }
+-};
+-
+-TEST(LazyReservationTest, MultipleClassesDifferentBufferRequirements) {
+-    auto backend = std::make_unique<FakeBackend>();
+-    auto pool = std::make_unique<MemoryPool<std::byte>>(backend.get());
+-
+-    // Create instances of multiple classes
+-    FrameEnhancer enhancer(pool.get());
+-    Normalizer normalizer(pool.get());
+-    MotionScorer scorer(pool.get());
+-
+-    // All classes initialize on first use
+-    enhancer.initialize();      // Reserves: [2048, 4096]       -> [4096, 2048]
+-    normalizer.initialize();    // Reserves: [1024]             -> [1024]
+-    scorer.initialize();        // Reserves: [8192, 2048, 1024] -> [8192, 2048, 1024]
+-
+-    auto stats = pool->stats();
+-
+-    // Each class independently reserves its buffers
+-    // Total: 2 + 1 + 3 = 6 buffer allocations
+-    // Sizes: 2048, 4096, 1024, 8192, 2048, 1024
+-    // After sorting in reserve_buffers (descending):
+-    //   Each class sorts its own list before allocating
+-    // Total allocated: sum of all buffers (with alignment overhead)
+-    
+-    size_t total_requested = 2048 + 4096 + 1024 + 8192 + 2048 + 1024;
+-    // Allow for alignment padding (typically 64-byte alignment)
+-    // With 6 buffers, could have ~6*64 = 384 bytes overhead
+-    size_t min_expected = std::max({4096, 1024, 8192}) + std::max({2048, 1024, 2048}) + std::max({1024});
+-    
+-    // Just verify we have something substantial allocated
+-    EXPECT_LT(stats.reserved, total_requested);
+-    EXPECT_EQ(stats.reserved, min_expected);
+-}
+-
+-// ═══════════════════════════════════════════════════════════════════
+-// Test: Multiple Classes in Multiple Threads
+-// ═══════════════════════════════════════════════════════════════════
+-TEST(LazyReservationTest, MultipleClassesMultipleThreads) {
+-    auto backend = std::make_unique<FakeBackend>();
+-    auto pool = std::make_unique<MemoryPool<std::byte>>(backend.get());
+-
+-    std::vector<std::thread> threads;
+-    std::atomic<int> errors(0);
+-    std::atomic<int> success_count(0);
+-
+-    // Thread 1: enhancer and normalizer
+-    threads.emplace_back([&]() {
+-        try {
+-            FrameEnhancer enhancer(pool.get());
+-            Normalizer normalizer(pool.get());
+-            enhancer.initialize();
+-            normalizer.initialize();
+-            success_count++;
+-        } catch (...) {
+-            errors++;
+-        }
+-    });
+-
+-    // Thread 2: all three classes
+-    threads.emplace_back([&]() {
+-        try {
+-            FrameEnhancer enhancer(pool.get());
+-            Normalizer normalizer(pool.get());
+-            MotionScorer scorer(pool.get());
+-            enhancer.initialize();
+-            normalizer.initialize();
+-            scorer.initialize();
+-            success_count++;
+-        } catch (...) {
+-            errors++;
+-        }
+-    });
+-
+-    // Thread 3: just scorer
+-    threads.emplace_back([&]() {
+-        try {
+-            MotionScorer scorer(pool.get());
+-            scorer.initialize();
+-            success_count++;
+-        } catch (...) {
+-            errors++;
+-        }
+-    });
+-
+-    for (auto& t : threads) {
+-        t.join();
+-    }
+-
+-    // All threads should complete successfully
+-    EXPECT_EQ(errors, 0) << "Thread errors during multi-class initialization";
+-    EXPECT_EQ(success_count, 3) << "All 3 threads should complete successfully";
+-}
+diff --git a/MemoryPool/tests/ownership_test.cpp b/MemoryPool/tests/ownership_test.cpp
+new file mode 100644
+index 0000000..0c01011
+--- /dev/null
++++ b/MemoryPool/tests/ownership_test.cpp
+@@ -0,0 +1,259 @@
++#include <memory>
++#include <set>
++#include <stdexcept>
++#include <thread>
++#include <vector>
++
++#include "test_common.h"
++
++using memorypool::FakeBackend;
++using memorypool::MemoryPool;
++using memorypool::PoolConfig;
++using memorypool::ScratchScope;
++using memorypool::Span;
++using memorypool::Violation;
++using Pool = MemoryPool<std::byte>;
++
++TEST(Allocation, MatUsesAlignedBackendMemoryAndReusesIt) {
++    auto backend = std::make_shared<FakeBackend>();
++    Pool pool(backend);
++    const uchar* first = nullptr;
++    for (int i = 0; i < 1000; ++i) {
++        ScratchScope s(pool);
++        cv::Mat m = s.mat(480, 640, CV_8UC3);
++        ASSERT_EQ(reinterpret_cast<std::uintptr_t>(m.data) % 64, 0u);
++        ASSERT_TRUE(m.isContinuous());
++        if (i == 0) first = m.data;
++        ASSERT_EQ(m.data, first);
++    }
++    EXPECT_EQ(backend->allocations(), 1u);
++    EXPECT_EQ(pool.stats().hits, 999u);
++    EXPECT_EQ(pool.stats().in_use, 0u);
++}
++
++TEST(Allocation, ReserveTakesTheMaximumAndNeverAddsUp) {
++    Pool pool;
++    pool.reserve({1024});
++    pool.reserve({2048});
++    EXPECT_EQ(pool.thread_stats().reserved, 2048u);
++    pool.reserve({512, 512});
++    EXPECT_EQ(pool.thread_stats().reserved, 2048u + 512u);
++    pool.trim();
++    EXPECT_EQ(pool.thread_stats().reserved, 0u);
++}
++
++TEST(Allocation, StrictLimitThrowsAndPoolStaysUsable) {
++    PoolConfig config;
++    config.byte_limit = 4096;
++    config.strict = true;
++    Pool pool(std::make_shared<FakeBackend>(), config);
++    EXPECT_THROW(pool.reserve({MiB}), std::length_error);
++    EXPECT_EQ(pool.thread_stats().reserved, 0u);
++    ScratchScope s(pool);
++    EXPECT_THROW(s.mat(1, static_cast<int>(MiB), CV_8UC1), std::length_error);
++    EXPECT_FALSE(s.mat(16, 16, CV_8UC1).empty());
++    EXPECT_EQ(pool.stats().violations, 0u);
++}
++
++TEST(Allocation, NonStrictLimitGrowsAndCounts) {
++    PoolConfig config;
++    config.byte_limit = 64;
++    Pool pool(std::make_shared<FakeBackend>(), config);
++    pool.reserve({1024});
++    EXPECT_EQ(pool.stats().limit_exceeded, 1u);
++    EXPECT_EQ(pool.stats().reserved, 1024u);
++}
++
++TEST(Allocation, RejectsEmptyRequests) {
++    Pool pool;
++    ScratchScope s(pool);
++    EXPECT_THROW(s.mat(0, 10, CV_8UC1), std::invalid_argument);
++    EXPECT_THROW(pool.reserve({0}), std::invalid_argument);
++}
++
++TEST(Allocation, FailedReserveLeavesConsistentAccounting) {
++    struct FailingBackend : FakeBackend {
++        int left = 1;
++        void* allocate(std::size_t bytes, std::size_t alignment) override {
++            if (left-- <= 0) throw std::bad_alloc();
++            return FakeBackend::allocate(bytes, alignment);
++        }
++    };
++    auto backend = std::make_shared<FailingBackend>();
++    Pool pool(backend);
++    EXPECT_THROW(pool.reserve({2048, 1024}), std::bad_alloc);
++    EXPECT_EQ(pool.thread_stats().reserved, backend->bytes_live());
++    EXPECT_EQ(pool.thread_block_sizes(), std::vector<std::size_t>{2048});
++}
++
++TEST(Guard, CopiesInsideTheScopeAreFine) {
++    Pool pool;
++    {
++        ScratchScope s(pool);
++        cv::Mat m = s.mat(64, 64, CV_8UC1);
++        cv::Mat copy = m;
++        cv::Mat roi = m(cv::Rect(0, 0, 8, 8));
++        m = s.mat(32, 32, CV_8UC1);  // reassignment
++    }
++    EXPECT_EQ(pool.stats().violations, 0u);
++    EXPECT_EQ(pool.stats().in_use, 0u);
++}
++
++TEST(Guard, EscapedCopyOrRoiIsReportedAndItsBlockIsNotReused) {
++    Pool pool;
++    std::vector<Violation> seen;
++    pool.set_violation_handler([&](const Violation& v) { seen.push_back(v); });
++
++    cv::Mat kept;
++    {
++        ScratchScope s(pool);
++        cv::Mat m = s.mat(64, 64, CV_8UC1);
++        m.setTo(7);
++        kept = m(cv::Rect(0, 0, 8, 8));
++    }
++    ASSERT_EQ(seen.size(), 1u);
++    EXPECT_EQ(seen[0].blocks, 1u);
++    EXPECT_EQ(seen[0].bytes, 4096u);
++    {
++        ScratchScope s(pool);
++        s.mat(64, 64, CV_8UC1).setTo(9);
++    }
++    EXPECT_EQ(kept.at<uchar>(0, 0), 7);
++    kept.release();
++    EXPECT_EQ(pool.stats().in_use, 0u);
++}
++
++TEST(Guard, ExceptionReturnsEveryBlock) {
++    Pool pool;
++    try {
++        ScratchScope s(pool);
++        cv::Mat m = s.mat(64, 64, CV_8UC1);
++        auto span = s.get<Span<float>>(100u);
++        throw std::runtime_error("boom");
++    } catch (const std::runtime_error&) {
++    }
++    EXPECT_EQ(pool.stats().in_use, 0u);
++    EXPECT_EQ(pool.stats().violations, 0u);
++}
++
++TEST(Guard, NestedScopesDoNotShareLiveBlocks) {
++    Pool pool;
++    ScratchScope outer(pool, {4096});
++    cv::Mat a = outer.mat(64, 64, CV_8UC1);
++    a.setTo(1);
++    {
++        ScratchScope inner(pool, {4096});
++        cv::Mat b = inner.mat(64, 64, CV_8UC1);
++        b.setTo(2);
++        EXPECT_NE(a.data, b.data);
++    }
++    EXPECT_EQ(a.at<uchar>(0, 0), 1);
++}
++
++TEST(Guard, ReallocationOutsideAScopeIsCounted) {
++    Pool pool;
++    cv::Mat m;
++    {
++        ScratchScope s(pool);
++        m = s.mat(8, 8, CV_8UC1);
++    }
++    const std::size_t before = ScratchScope::fallback_count();
++    m.create(16, 16, CV_8UC1);  // inherited allocator, no scope
++    EXPECT_EQ(ScratchScope::fallback_count(), before + 1);
++    EXPECT_EQ(pool.stats().in_use, 0u);
++}
++
++TEST(Guard, PoisonFillsReturnedBlocks) {
++    PoolConfig config;
++    config.poison = true;
++    Pool pool(std::make_shared<FakeBackend>(), config);
++    for (int i = 0; i < 2; ++i) {
++        ScratchScope s(pool);
++        cv::Mat m = s.mat(1, 64, CV_8UC1);
++        if (i == 1) EXPECT_EQ(m.at<uchar>(0), 0xCD);
++        m.setTo(1);
++    }
++}
++
++TEST(Lifetime, EscapedMatOutlivesThreadPoolAndBackendHandle) {
++    auto backend = std::make_shared<FakeBackend>();
++    cv::Mat late;
++    {
++        Pool pool(backend);
++        std::thread([&] {
++            ScratchScope s(pool);
++            cv::Mat m = s.mat(32, 32, CV_32FC1);
++            m.setTo(3.f);
++            late = m;
++        }).join();
++        EXPECT_EQ(pool.stats().violations, 1u);
++    }
++    EXPECT_EQ(late.at<float>(31, 31), 3.f);
++    EXPECT_EQ(backend->deallocations(), 0u);
++    late.release();
++    EXPECT_EQ(backend->bytes_live(), 0u);
++}
++
++TEST(Types, MatViewsAndSpan) {
++    Pool pool;
++    ScratchScope s(pool);
++    auto typed = s.get<cv::Mat_<float>>(4, 4);
++    typed(0, 0) = 1.f;
++    auto plain = s.get<cv::Mat>(4, 4, CV_8UC3);
++    auto span = s.get<Span<int>>(10u);
++    span[9] = 5;
++    EXPECT_EQ(plain.type(), CV_8UC3);
++    EXPECT_EQ(typed.type(), CV_32FC1);
++    EXPECT_EQ(span.size(), 10u);
++}
++
++TEST(Types, FloatPoolServesOnlyFloat) {
++    MemoryPool<> pool;
++    ScratchScope s(pool);
++    EXPECT_FALSE(s.mat(8, 8, CV_32FC3).empty());
++    EXPECT_EQ(s.get<Span<float>>(8u).size(), 8u);
++    EXPECT_THROW(s.mat(8, 8, CV_8UC1), std::invalid_argument);
++    EXPECT_THROW(s.get<Span<int>>(8u), std::invalid_argument);
++}
++
++TEST(Threads, StressWithEscapesReleasedOnOtherThreads) {
++    Pool pool;
++    std::vector<std::vector<cv::Mat>> escaped(4);
++    auto work = [&](int t) {
++        for (int i = 0; i < 300; ++i) {
++            ScratchScope s(pool, {4096, 1024});
++            cv::Mat a = s.mat(64, 64, CV_8UC1);
++            cv::Mat b = s.mat(32, 32, CV_8UC1);
++            a.setTo(t);
++            b.setTo(t + 1);
++            ASSERT_EQ(cv::countNonZero(a != t), 0);
++            if (i % 100 == 0) escaped[t].push_back(a);
++            (void)pool.stats();
++        }
++    };
++    std::vector<std::thread> threads;
++    for (int t = 0; t < 4; ++t) threads.emplace_back(work, t);
++    for (auto& t : threads) t.join();
++    EXPECT_EQ(pool.stats().violations, 12u);
++    std::thread([&] { escaped.clear(); }).join();
++}
++
++TEST(Guard, UMatOfAPooledMatKeepsTheBlock) {
++    Pool pool;
++    pool.set_violation_handler([](const Violation&) {});
++    cv::UMat kept;
++    {
++        ScratchScope s(pool);
++        cv::Mat m = s.mat(64, 64, CV_8UC1);
++        m.setTo(5);
++        kept = m.getUMat(cv::ACCESS_READ);
++    }
++    EXPECT_EQ(pool.stats().violations, 1u);
++    {
++        ScratchScope s(pool);
++        s.mat(64, 64, CV_8UC1).setTo(9);
++    }
++    EXPECT_EQ(cv::sum(kept)[0], 5 * 64 * 64);
++    kept.release();
++    EXPECT_EQ(pool.stats().in_use, 0u);
++}
+diff --git a/MemoryPool/tests/scenario_test.cpp b/MemoryPool/tests/scenario_test.cpp
+new file mode 100644
+index 0000000..524b92d
+--- /dev/null
++++ b/MemoryPool/tests/scenario_test.cpp
+@@ -0,0 +1,170 @@
++// Three classes, three threads, as described in the project requirements.
++#include <algorithm>
++#include <array>
++#include <future>
++#include <memory>
++#include <thread>
++#include <utility>
++#include <vector>
++
++#include "test_common.h"
++
++using memorypool::MemoryPool;
++using memorypool::ScratchScope;
++using Pool = MemoryPool<std::byte>;
++using Sizes = std::vector<std::size_t>;
++
++namespace {
++
++cv::Mat buffer(ScratchScope& s, std::size_t bytes) {
++    return s.mat(1, static_cast<int>(bytes), CV_8UC1);
++}
++
++struct A {
++    Pool* pool;
++    void process() {
++        ScratchScope s(*pool, {6 * MiB, 10 * MiB, 8 * MiB});
++        cv::Mat a = buffer(s, 6 * MiB), b = buffer(s, 10 * MiB), c = buffer(s, 8 * MiB);
++        a.setTo(1);
++        b.setTo(2);
++        c.setTo(3);
++        EXPECT_EQ(a.at<uchar>(0), 1);  // no overlap
++        EXPECT_EQ(b.at<uchar>(0), 2);
++    }
++};
++struct B {
++    Pool* pool;
++    void process() {
++        ScratchScope s(*pool, {6 * MiB});
++        buffer(s, 6 * MiB).setTo(4);
++    }
++};
++struct C {
++    Pool* pool;
++    void process() {
++        ScratchScope s(*pool, {10 * MiB, 5 * MiB});
++        cv::Mat a = buffer(s, 10 * MiB), b = buffer(s, 5 * MiB);
++        a.setTo(5);
++        b.setTo(6);
++    }
++};
++
++struct Result {
++    Sizes blocks;
++    std::size_t reserved = 0, misses_after_warmup = 0;
++};
++
++/// Runs `loop` on a new thread and reports that thread's arena.
++template <typename Loop>
++Result on_thread(Pool& pool, Loop loop) {
++    Result r;
++    std::thread([&] {
++        for (int i = 0; i < 2; ++i) loop();
++        const std::size_t misses = pool.thread_stats().misses;
++        for (int i = 0; i < 20; ++i) loop();
++        r.misses_after_warmup = pool.thread_stats().misses - misses;
++        r.blocks = pool.thread_block_sizes();
++        r.reserved = pool.thread_stats().reserved;
++    }).join();
++    return r;
++}
++
++}  // namespace
++
++TEST(Scenario, ThreeThreadsNeed24And24And15MiB) {
++    Pool pool;
++    // Objects are created on the main thread and used on another.
++    A a1{&pool}, a2{&pool};
++    B b1{&pool}, b2{&pool};
++    C c1{&pool}, c3{&pool};
++
++    std::promise<void> release;
++    auto released = release.get_future().share();
++    std::array<std::promise<Result>, 3> done;
++
++    auto worker = [&](int index, auto loop) {
++        return std::thread([&pool, &done, released, index, loop]() mutable {
++            for (int i = 0; i < 20; ++i) loop();
++            done[index].set_value(
++                {pool.thread_block_sizes(), pool.thread_stats().reserved, 0});
++            released.wait();
++        });
++    };
++    std::thread t1 = worker(0, [=]() mutable { a1.process(); b1.process(); c1.process(); });
++    std::thread t2 = worker(1, [=]() mutable { a2.process(); b2.process(); });
++    std::thread t3 = worker(2, [=]() mutable { c3.process(); });
++
++    const Result r1 = done[0].get_future().get();
++    const Result r2 = done[1].get_future().get();
++    const Result r3 = done[2].get_future().get();
++    const auto total = pool.stats();
++    release.set_value();
++    t1.join();
++    t2.join();
++    t3.join();
++
++    EXPECT_EQ(r1.blocks, (Sizes{10 * MiB, 8 * MiB, 6 * MiB}));
++    EXPECT_EQ(r1.reserved, 24 * MiB);
++    EXPECT_EQ(r2.blocks, (Sizes{10 * MiB, 8 * MiB, 6 * MiB}));
++    EXPECT_EQ(r2.reserved, 24 * MiB);
++    EXPECT_EQ(r3.blocks, (Sizes{10 * MiB, 5 * MiB}));
++    EXPECT_EQ(r3.reserved, 15 * MiB);
++    EXPECT_EQ(total.reserved, 63 * MiB);
++    EXPECT_EQ(total.violations, 0u);
++    EXPECT_EQ(pool.stats().reserved, 0u);  // arenas are freed when threads exit
++}
++
++TEST(Scenario, EveryCallOrderGivesTheSameBlocks) {
++    std::array<int, 3> order{0, 1, 2};
++    do {
++        Pool pool;
++        A a{&pool};
++        B b{&pool};
++        C c{&pool};
++        const Result r = on_thread(pool, [&] {
++            for (int k : order) {
++                if (k == 0) a.process();
++                if (k == 1) b.process();
++                if (k == 2) c.process();
++            }
++        });
++        EXPECT_EQ(r.blocks, (Sizes{10 * MiB, 8 * MiB, 6 * MiB}))
++            << order[0] << order[1] << order[2];
++        EXPECT_EQ(r.misses_after_warmup, 0u);
++    } while (std::next_permutation(order.begin(), order.end()));
++}
++
++TEST(Scenario, MovedObjectReservesOnTheThreadThatRunsIt) {
++    Pool pool;
++    auto a = std::make_unique<A>(A{&pool});
++    const Result first = on_thread(pool, [&] { a->process(); });
++    const Result second = on_thread(pool, [&] { a->process(); });
++    EXPECT_EQ(first.reserved, 24 * MiB);
++    EXPECT_EQ(second.reserved, 24 * MiB);
++}
++
++// Whatever the mix and order of declarations, the arena must end up with the
++// per-position maximum (largest first), never more.
++TEST(Scenario, RandomDeclarationsGivePerPositionMaximum) {
++    cv::RNG rng(7);
++    for (int round = 0; round < 500; ++round) {
++        Pool pool;
++        Sizes expected;
++        for (int call = 0; call < 8; ++call) {
++            Sizes needs(rng.uniform(1, 5));
++            for (auto& n : needs) n = 64 * rng.uniform(1, 9);
++            {
++                ScratchScope s(pool);
++                pool.reserve(needs);
++                std::vector<cv::Mat> mats;
++                for (std::size_t n : needs) mats.push_back(buffer(s, n));
++            }
++            std::sort(needs.rbegin(), needs.rend());
++            expected.resize(std::max(expected.size(), needs.size()), 0);
++            for (std::size_t i = 0; i < needs.size(); ++i)
++                expected[i] = std::max(expected[i], needs[i]);
++            ASSERT_EQ(pool.thread_block_sizes(), expected) << "round " << round;
++        }
++        ASSERT_EQ(pool.stats().violations, 0u);
++    }
++}
+diff --git a/MemoryPool/tests/test_common.h b/MemoryPool/tests/test_common.h
+new file mode 100644
+index 0000000..aeb069b
+--- /dev/null
++++ b/MemoryPool/tests/test_common.h
+@@ -0,0 +1,9 @@
++#pragma once
++
++#include <cstddef>
++
++#include <gtest/gtest.h>
++
++#include "MemoryPool.h"
++
++constexpr std::size_t MiB = 1024 * 1024;
+diff --git a/README.md b/README.md
+index 50f4976..9ca126e 100644
+--- a/README.md
++++ b/README.md
+@@ -1,281 +1,95 @@
+-# MemoryPool: Host-Memory Management for Video Processing
++# MemoryPool
+ 
+-A C++17 thread-safe memory pool library designed for video processing pipelines. Eliminates per-frame allocations by pre-allocating fixed-size, 64-byte aligned blocks and managing them through scoped, non-copyable guards.
++Shared scratch memory for video-processing classes (C++17, OpenCV, host memory).
+ 
+-## Features
+-
+-- **Fixed-size blocks**: Pre-allocated, never resized; 64-byte aligned
+-- **Thread isolation**: One arena per thread, independent reserve() calls
+-- **OpenCV integration**: Custom `cv::MatAllocator` for `cv::Mat` backing
+-- **Exception-safe**: Returns blocks even if exceptions occur mid-scope
+-- **Violation detection**: Tracks blocks still live at scope exit
+-- **Statistics**: Reserved, in-use, peak, hits, misses, fallbacks, violations
+-- **Flexible backends**: `HostBackend` (malloc/free), `FakeBackend` (testing), extensible for CUDA
+-- **Type safety**: `MemoryPool<float>`, `MemoryPool<std::byte>` with compile-time view validation
+-
+-## Building
+-
+-### Prerequisites
+-
+-- Ubuntu 22.04 or 24.04, x86_64
+-- C++17 compiler (g++ 10+)
+-- OpenCV 4.6+ (distro packages)
+-- CMake 3.12+
+-- GoogleTest (included in `deps/`)
+-
+-### Build
+-
+-```bash
+-cd /mnt/g/github/MemoryPool
+-mkdir build && cd build
+-cmake ..
+-make
+-```
+-
+-### Run Tests
+-
+-```bash
+-cd build
+-ctest --output-on-failure
+-# or directly:
+-./bin/MemoryPool_tests
+-```
+-
+-### Run Demo
+-
+-```bash
+-./bin/demo
+-```
++Classes that each keep `mutable` buffers hold that memory all the time, although
++they only use it inside `process()`. With the pool, the classes that run on one
++thread share one set of buffers.
+ 
+ ## Usage
+ 
+-### Basic Allocation
+-
+ ```cpp
+-#include "MemoryPool/MemoryPool.h"
+-
+-using namespace memorypool;
+-
+-// Create a pool with host backend
+-HostBackend backend;
+-MemoryPool<std::byte> pool(&backend);
+-
+-// Define class requirements (NumClasses=3, MaxBlocksPerClass=2)
+-std::array<std::array<size_t, 2>, 3> requirements{{
+-    {6220800, 6220800},     // Class 0: two 6.2MB buffers
+-    {11059200, 0},          // Class 1: one 11MB buffer
+-    {8294400, 0}            // Class 2: one 8.3MB buffer
+-}};
+-
+-// Pre-allocate blocks for this thread
+-pool.reserve(requirements);  // Total: 17.2 MB pre-allocated
++#include "MemoryPool.h"
+ 
+-// Use pool in a scope
+-{
+-    ScratchScope scope(&pool);
+-    
+-    // Acquire buffers
+-    cv::Mat buffer1 = scope.get_mat_32fc3(1920, 1080);  // 11.1MB float buffer
+-    cv::Mat buffer2 = scope.get_mat_32fc1(1920, 1080);  // 8.3MB accumulator
+-    
+-    // Process...
+-    
+-    // Automatically released at scope exit
+-}
+-```
+-
+-### Example Classes
+-
+-Three example classes demonstrating the pattern:
+-
+-1. **FrameEnhancer**: 1920×1080 CV_8UC3, two variants (6.2MB each)
+-2. **Normalizer**: 1280×720 CV_32FC3 (11.1MB)
+-3. **MotionScorer**: 1920×1080 CV_32FC1 accumulator (8.3MB)
++using memorypool::MemoryPool;
++using memorypool::ScratchScope;
+ 
+-Mutable member versions vs. pooled versions show 31.8MB → 17.3MB reduction.
++class A {
++public:
++    explicit A(MemoryPool<std::byte>* pool) : pool_(pool) {}
+ 
+-#### Mutable Member Version
++    void process() const {
++        // Sizes in bytes, all buffers held at the same time.
++        ScratchScope scope(*pool_, {SIZE1, SIZE2, SIZE3});
++        cv::Mat a = scope.mat(rows1, cols1, type1);
++        cv::Mat b = scope.mat(rows2, cols2, type2);
++        cv::Mat c = scope.mat(rows3, cols3, type3);
++        // ... results that leave process() must be copies (clone()).
++    }  // every buffer goes back to the pool here
+ 
+-```cpp
+-class FrameEnhancer {
+ private:
+-    cv::Mat bright_buffer_;
+-    cv::Mat contrast_buffer_;
+-};
+-```
+-
+-#### Pooled Version
+-
+-```cpp
+-class FrameEnhancer {
+-    cv::Mat process(const cv::Mat& input) {
+-        ScratchScope scope(pool_);
+-        auto bright = scope.get_mat_8uc3(HEIGHT, WIDTH);
+-        auto contrast = scope.get_mat_8uc3(HEIGHT, WIDTH);
+-        // ...
+-        return result;  // Buffers released at scope exit
+-    }
++    MemoryPool<std::byte>* pool_;
+ };
+ ```
+ 
+-## Design Assumptions
+-
+-- Video pipeline calls `process(frame)` on objects once per event loop, on fixed threads
+-- Each class needs 6–12 MB scratch memory per call, sometimes multiple variants
+-- Contents never needed after `process()` returns
+-- Ubuntu 22.04/24.04, x86_64, C++17, OpenCV (distro), GoogleTest
+-- No GPU or DeepStream integration
+-
+-## Architecture
+-
+-### Components
+-
+-- **MemoryBackend**: Interface for allocation strategies
+-  - `HostBackend`: Standard malloc/free
+-  - `FakeBackend`: Test backend with stats
+-  
+-- **BackendAllocator<T>**: std::allocator wrapper for backend
+-  
+-- **Arena**: Per-thread block management
+-  - Tracks free and in-use blocks
+-  - Maintains statistics
+-  
+-- **MemoryPool<T>**: Main template
+-  - Manages per-thread arenas (lazy initialization)
+-  - `reserve()`: Pre-allocate blocks based on class requirements
+-  - `acquire_scope()`: Returns `ScratchScope`
+-  - `stats()`: Aggregated statistics
+-  
+-- **ScratchScope**: Stack-only, non-copyable, non-movable scope guard
+-  - `get<View>(...)`: Acquire views with compile-time validation
+-  - Automatically releases at destruction
+-  
+-- **PoolMatAllocator**: Custom cv::MatAllocator
+-  - Integrates pool with OpenCV
+-  - Stores metadata in `UMatData::userdata`
+-  - Exception-safe (block acquired before cv::Mat::create())
++No `std::once_flag` and no separate `reserve()` call are needed. The first call
++on a thread allocates on that thread; later calls find the buffers already there.
++Objects may be created on one thread and moved to or used on another.
+ 
+-### Memory Sizing (reserve)
++`pool.reserve({...})` is also available, to allocate ahead of the first scope.
+ 
+-For each thread, `reserve()` takes class requirements as:
+-```cpp
+-std::array<std::array<size_t, MaxBlocksPerClass>, NumClasses>
+-```
++## Sizing
+ 
+-Algorithm:
+-1. For each class, sort block sizes descending (already done by user)
+-2. For each position, take the maximum across classes
+-3. Allocate blocks for each non-zero maximum
++Each thread keeps the **per-position maximum** of the declarations made on it,
++largest first. Declarations never add up.
+ 
+-Example:
+-```
+-Input:  {{6.2MB, 6.2MB}, {11MB, 0}, {8.3MB, 0}}
+-Pos 0:  max(6.2, 11, 8.3) = 11MB
+-Pos 1:  max(6.2, 0, 0) = 6.2MB
+-Total:  17.2MB pre-allocated
+-```
+-
+-## Statistics
+-
+-```cpp
+-MemoryPool<std::byte>::Stats stats = pool.stats();
++| Thread | Classes | Declarations (MiB) | Arena |
++|---|---|---|---|
++| 1 | A, B, C | {10,8,6}, {6}, {10,5} | 10+8+6 = 24 MiB |
++| 2 | A, B | {10,8,6}, {6} | 24 MiB |
++| 3 | C | {10,5} | 15 MiB |
+ 
+-// stats.reserved:  Total pre-allocated bytes
+-// stats.in_use:    Currently allocated to scopes
+-// stats.peak:      Max in_use since last reset
+-// stats.hits:      Allocations from free pool blocks
+-// stats.misses:    Allocations requiring new blocks (larger or none available)
+-// stats.fallbacks: Allocations bypassing pool (backend direct)
+-// stats.violations:Blocks still live at scope exit
+-```
++Total 63 MiB, against 90 MiB as class members.
++`MemoryPool/tests/scenario_test.cpp` checks this case in every call order.
+ 
+-## Limitations
++This assumes the classes on a thread run one after another. A scope opened while
++another is open on the same thread gets its own buffers.
+ 
+-- **Raw pointers escaping**: Span<U> escapes to raw pointers are not detected
+-- **GPU memory**: Not supported in this iteration
+-- **Custom backends**: Currently HostBackend and FakeBackend only
++If you skip the declaration (`ScratchScope scope(pool)`), buffers are allocated
++on demand. It is safe, but the arena can end up larger than the maximum above.
+ 
+-## Testing
++## Rules
+ 
+-### Test Categories
++1. No buffer may be kept after `process()`. A `cv::Mat` copy or ROI that survives
++   its scope is reported (stderr, or your `set_violation_handler`) and counted in
++   `stats().violations`. Its memory is not reused while it is alive.
++2. `Span<U>` and raw pointers are **not** tracked. Do not keep them.
++3. Do not let OpenCV re-create a pooled Mat with another size or type. It would
++   silently use normal heap memory. `ScratchScope::fallback_count()` counts this.
++4. A `cv::Mat` that you build yourself over `m.data` is a raw pointer (rule 2).
+ 
+-1. **Allocation**: Block alignment, warm-up, reserve calculation, growth, limits, invalid requests
+-2. **Ownership & Guard**: Non-overlapping, stored references, reassignment, exception safety, nested scopes, isolation
+-3. **Types**: float views, byte mixed types, compile-time validation, bool rejection
+-4. **Threads**: Isolation, stress, wrong-thread access, thread exit, escaped Mats
+-5. **Integration**: Shared modules, identical output, poisoning, fallback detection, strict throw
++## API
+ 
+-### Run Tests
++| Call | Purpose |
++|---|---|
++| `MemoryPool<T>(backend, config)` | `T = std::byte` serves any type; `float` (default) and other arithmetic types serve only that depth |
++| `ScratchScope(pool, {bytes...})` | lease with declared sizes |
++| `scope.mat(rows, cols, type)` | pooled `cv::Mat` |
++| `scope.get<cv::Mat_<U>>(rows, cols)`, `scope.get<memorypool::Span<U>>(n)` | typed views |
++| `pool.stats()`, `pool.thread_stats()` | all threads, or the calling thread |
++| `pool.thread_block_sizes()` | what the calling thread holds |
++| `pool.trim()` | free the calling thread's unused buffers |
++| `PoolConfig{byte_limit, strict, poison}` | per-thread limit; fill returned buffers with 0xCD |
+ 
+-```bash
+-cd build
+-./bin/MemoryPool_tests          # Basic unit tests
+-./bin/demo                       # Demo: before/after memory usage
+-```
++## Build and test
+ 
+-### ASan/UBSan/TSan
++Needs CMake, a C++17 compiler and OpenCV (`libopencv-dev`). GoogleTest is in `deps/`.
+ 
+-CMake presets available:
+ ```bash
+-# In a fresh build directory:
+-cmake -DCMAKE_BUILD_TYPE=Debug -DENABLE_ASAN=ON ..
+-make
+-ctest
+-```
+-
+-## Development
+-
+-### Project Structure
+-
++cmake --preset default && cmake --build build -j && ctest --preset default
++./build/bin/Release/demo
+ ```
+-MemoryPool/
+-├── CMakeLists.txt              # Main project
+-├── MemoryPool/
+-│   ├── include/MemoryPool/
+-│   │   ├── MemoryPool.h        # Main include
+-│   │   ├── MemoryBackend.h     # Backend interface
+-│   │   ├── BackendAllocator.h  # Custom allocator
+-│   │   ├── Arena.h             # Per-thread arena
+-│   │   ├── ScratchScope.h      # Scope guard
+-│   │   ├── PoolMatAllocator.h  # OpenCV integration
+-│   │   └── Examples.h          # Demo classes
+-│   ├── src/                    # Implementation
+-│   │   └── *.cpp
+-│   ├── tests/                  # GoogleTest suite
+-│   │   └── allocation_test.cpp
+-│   └── CMakeLists.txt
+-├── demo/                       # Demo program
+-│   ├── demo.cpp
+-│   └── CMakeLists.txt
+-├── docs/
+-│   └── design.md               # Full design spec
+-└── build/                      # Build output
+-```
+-
+-### Build System
+-
+-- CMake 3.12+
+-- C++17 (-std=c++17 -pedantic-errors)
+-- Shared library (libMemoryPool.so)
+-- Static tests and demo
+-
+-## References
+-
+-- [Design Document](docs/design.md): Detailed architecture, test categories, expected behavior
+-- OpenCV 4.6.0 `cv::MatAllocator` interface
+-- C++17 standard (exceptions, smart pointers, templates)
+-
+-## Status
+-
+-**Phase 1-3 Complete**:
+-- ✅ Core library structure (MemoryBackend, Arena, MemoryPool, ScratchScope)
+-- ✅ Example classes (FrameEnhancer, Normalizer, MotionScorer)
+-- ✅ Demo program (before/after memory usage)
+-- ✅ Unit tests (5/5 passing)
+-- ⏳ Full OpenCV integration and violation detection
+-- ⏳ CMake presets for ASan/UBSan/TSan
+-- ⏳ Comprehensive integration tests
+ 
+-## Author
++The `debug`, `asan` and `tsan` presets build into their own directories.
+ 
+-Copilot (GitHub) - 2024
++See [docs/design.md](docs/design.md) for how it works and what it does not do.
+diff --git a/docs/design.md b/docs/design.md
+index 006cd18..408e3b0 100644
+--- a/docs/design.md
++++ b/docs/design.md
+@@ -1,566 +1,62 @@
+-    # MemoryPool: Host-Memory Management Design
+-
+-    ## Overview
+-
+-    MemoryPool is a thread-safe, block-based memory pool for video processing pipelines. It manages fixed-size, pre-allocated buffers to eliminate per-frame allocations and provide efficient scratch memory for image processing operations.
+-
+-    Blocks remain alive as long as any escaped reference (e.g., cv::Mat copy, ROI) exists, even after the acquiring thread exits or the pool is destroyed.
+-
+-    ## Context & Assumptions
+-
+-    ### Processing Model
+-    - A video pipeline calls `process(frame)` on several objects, once per event loop, on fixed threads
+-    - Each class needs **6–12 MB of scratch memory per call**, sometimes several variants
+-    - Contents are never needed after `process()` returns
+-    - Today: classes allocate buffers at construction, keep them as mutable members, use const processing functions
+-
+-    ### Target Platform
+-    - Ubuntu 22.04 and 24.04, x86_64
+-    - C++17
+-    - CMake
+-    - OpenCV (distro packages, built with default allocator)
+-    - GoogleTest
+-    - No GPU or DeepStream code in this iteration
+-
+-    ### OpenCV Integration Challenge
+-    - OpenCV's `cv::Mat` constructor catches exceptions from `MatAllocator::allocate()` and silently falls back to the default allocator
+-    - The custom allocator must be explicitly acquired (reference counted) *before* allocate() completes
+-    - Fallback detection: check `Mat.u->currAllocator` after construction
+-    - Violations (e.g., limit exceeded) must be reported to scope.get() caller, not silently ignored
+-
+-    ## Architecture
+-
+-    ### Core Design Principles
+-
+-    1. **Fixed-size blocks**: MemoryPool owns fixed-size, 64-byte aligned blocks backed by `std::vector<T, BackendAllocator<T>>`
+-    - Blocks are never resized or exposed to users
+-    - T defaults to `float`; `T = bool` is rejected at compile time
+-    - Backend allocator is the sole source of memory (malloc-free chain)
+-
+-    2. **Type safety**:
+-    - `MemoryPool<float>`: only serves float views (CV_32F, Span<float>)
+-    - `MemoryPool<std::byte>`: serves mixed types (8U, 32F, etc.) with correct alignment and object lifetime
+-    - For other T, element depth must equal T
+-    - Unsupported views fail at compile time
+-
+-    3. **Thread isolation**:
+-    - One arena per thread, owned by the pool
+-    - Bound on first use (lazy initialization)
+-    - Arena lives in one shared library; pool is passed to classes (not a hidden global)
+-    - Pool is passed by value or reference, not stored globally
+-
+-    4. **Backend abstraction**:
+-    - `MemoryBackend` interface: `allocate(bytes, align)`, `deallocate(ptr, bytes)`, `fence(queue) -> token`
+-    - Two concrete implementations: `HostBackend` (malloc/free) and `FakeBackend` (for testing)
+-    - Design allows CUDA backend addition later
+-
+-    5. **Block lifetime**:
+-    - Blocks are shared-ownership (via `std::shared_ptr` or refcounting)
+-    - Acquired at scope entry, tagged with scope ID
+-    - At scope exit, any tagged block still live is a violation
+-    - Block stays alive even after thread exit or pool destruction if escaped references exist
+-    - When last reference dies, block is returned to arena or destroyed
+-
+-    ### Core Components
+-
+-    #### MemoryPool<T>
+-
+-    ```cpp
+-    template <typename T = float>
+-    class MemoryPool {
+-    public:
+-        struct Config {
+-            size_t byte_limit;      // 0 = unlimited
+-            bool strict;            // true: throw on limit; false: warn and grow
+-            // Policy: strict=true + limit throws; strict=false + limit logs warning
+-        };
+-        
+-        struct Stats {
+-            size_t reserved;        // Total pre-allocated bytes
+-            size_t in_use;          // Currently allocated bytes
+-            size_t peak;            // Peak in_use
+-            size_t hits;            // Successful allocations from pool
+-            size_t misses;          // Requests exceeding free blocks (served from bigger block or fallback)
+-            size_t fallbacks;       // Requests that fell back to backend directly
+-            size_t violations;      // Blocks still live at scope exit
+-        };
+-        
+-        using ViolationHandler = std::function<void(
+-            uint64_t block_id,
+-            uint64_t scope_id,
+-            size_t bytes,
+-            uint32_t ref_count) noexcept>;
+-        
+-        // Initialization
+-        // Note: BackendAllocator<T> created from backend for std::vector
+-        MemoryPool(MemoryBackend* backend, Config config = {.byte_limit = 0, .strict = false});
+-        ~MemoryPool();
+-        
+-        // Per-pool violation handler (per-pool, noexcept)
+-        void set_violation_handler(ViolationHandler handler) noexcept;
+-        
+-        // Configuration: which thread calls, which classes' requirements
+-        // Thread: calling thread's arena is configured
+-        // Classes: array of class requirement arrays; e.g.
+-        //   std::array<std::array<size_t, 2>, 3>{{
+-        //     {6220800, 6220800},     // FrameEnhancer
+-        //     {11059200},             // Normalizer
+-        //     {8294400}               // MotionScorer
+-        //   }}
+-        // If the calling thread's arena already has blocks, verifies they match
+-        // reserve() on a second thread configures that thread's arena independently
+-        template <size_t NumClasses, size_t MaxBlocksPerClass>
+-        void reserve(const std::array<std::array<size_t, MaxBlocksPerClass>, NumClasses>& class_requirements);
+-        
+-        // Reconfigure this thread's arena: adjust byte limit or trim blocks
+-        // Useful after detecting a need for different sizes (e.g., resolution change)
+-        void reconfigure(Config config);
+-        
+-        // Statistics
+-        Stats stats() const;
+-        
+-        // Scope management
+-        ScratchScope acquire_scope();
+-    };
+-
+-    // Explicit instantiations in shared library
+-    template class MemoryPool<float>;
+-    template class MemoryPool<std::byte>;
+-    ```
+-
+-    **Compile-time guards**:
+-    - `MemoryPool<bool>` rejected at compile time
+-    - For non-float T, verify element depth matches
+-
+-    #### ScratchScope
+-
+-    Non-copyable, non-movable stack-only scope guard:
+-
+-    ```cpp
+-    class ScratchScope {
+-    public:
+-        // Binds to calling thread's arena in the pool
+-        explicit ScratchScope(MemoryPool* pool);
+-        ~ScratchScope();
+-        
+-        // Deleted copy/move
+-        ScratchScope(const ScratchScope&) = delete;
+-        ScratchScope& operator=(const ScratchScope&) = delete;
+-        ScratchScope(ScratchScope&&) = delete;
+-        ScratchScope& operator=(ScratchScope&&) = delete;
+-        
+-        // View acquisition through specialization
+-        // Exceptions from allocate (e.g., limit exceeded) propagate to caller
+-        // OpenCV exceptions are caught; fallback to default allocator is detected
+-        template <typename View, typename... Args>
+-        View get(Args&&... args);
+-    };
+-    ```
+-
+-    **Supported view specializations**:
+-    - `get<cv::Mat>(rows, cols, type)` → cv::Mat
+-    - `get<cv::Mat_<U>>(rows, cols)` → cv::Mat_<U>
+-    - `get<Span<U>>(size)` → Span<U>
+-    - Other combinations fail to compile
+-
+-    **Acquisition protocol**:
+-    1. scope.get<View>(...) is called
+-    2. Arena tries to find/allocate a free block of required size
+-    3. **Block is acquired and tagged with this scope_id BEFORE calling cv::Mat::create()**
+-    4. If limit exceeded in step 3, exception is thrown to scope.get() caller, block is never acquired
+-    5. cv::Mat::create() calls our allocator.allocate(), which returns the already-acquired block
+-    6. If cv::Mat constructor throws (unlikely, but exception-safe), block remains tagged; treated as violation at scope exit
+-    7. cv::Mat copy or ROI increments OpenCV's ref count on the Mat, but doesn't create new pool block
+-    8. At scope exit, all blocks tagged with this scope_id are checked; if deallocate() hasn't been called, violation reported
+-
+-    #### BackendAllocator<T> (Custom std::allocator)
+-
+-    Wraps a `MemoryBackend*` to serve as `std::allocator<T>` for `std::vector<T, BackendAllocator<T>>`:
+-
+-    ```cpp
+-    template <typename T>
+-    class BackendAllocator {
+-    public:
+-        using value_type = T;
+-        
+-        explicit BackendAllocator(MemoryBackend* backend) noexcept;
+-        
+-        // Required allocator interface
+-        T* allocate(size_t n);  // throws if backend fails; propagates allocation errors
+-        void deallocate(T* p, size_t n) noexcept;
+-        
+-        // Alignment is 64 bytes for all T
+-        static constexpr size_t alignment = 64;
+-    };
+-    ```
+-
+-    Blocks are created as `std::vector<T, BackendAllocator<T>>`, ensuring the backend is the only source.
+-
+-    #### PoolMatAllocator
+-
+-    One long-lived `PoolMatAllocator` instance, **never owned by a scope or arena**. It is registered with OpenCV and reused for all allocations from all scopes. Per-block metadata stored in `UMatData::userdata`:
+-
+-    ```cpp
+-    class PoolMatAllocator : public cv::MatAllocator {
+-    public:
+-        explicit PoolMatAllocator(MemoryBackend* backend) noexcept;
+-        
+-        // Extracted from installed /usr/include/opencv4/opencv2/core/mat.hpp
+-        // Only override the essential ones for our use case:
+-        
+-        virtual cv::UMatData* allocate(int dims, const int* sizes, int type,
+-                                     void* data, size_t* step, 
+-                                     cv::AccessFlag flags, 
+-                                     cv::UMatUsageFlags usageFlags) const override;
+-    
+-        virtual bool allocate(cv::UMatData* data, cv::AccessFlag accessflags, 
+-                            cv::UMatUsageFlags usageFlags) const override;
+-    
+-        virtual void deallocate(cv::UMatData* data) const override;
+-    
+-        // map, unmap, download, upload: inherit default (no-op) or implement as needed
+-    };
+-    ```
+-
+-    **Block metadata in UMatData::userdata**:
+-    - Each allocated UMatData gets a custom deleter/metadata stored in userdata
+-    - Metadata includes: scope_id, block reference (shared_ptr<Block>), arena reference, backend pointer
+-    - When deallocate() is called, check if userdata has this scope's tag
+-    - At scope exit, scan arena in-use blocks for any with matching scope_id where deallocate() hasn't run
+-
+-    **Key property**:
+-    - Block is acquired (refcounted via shared_ptr) **before** returning from allocate()
+-    - If allocate() throws before acquiring, shared_ptr isn't created, block isn't referenced
+-    - Fallback detection: after scope.get<cv::Mat>(), check `Mat.u->currAllocator` to confirm allocation used our allocator
+-
+-    #### MemoryBackend Interface
+-
+-    ```cpp
+-    class MemoryBackend {
+-    public:
+-        virtual ~MemoryBackend() = default;
+-        
+-        virtual void* allocate(size_t bytes, size_t alignment) = 0;
+-        virtual void deallocate(void* ptr, size_t bytes) noexcept = 0;
+-        
+-        // Optional completion fence (default no-op)
+-        // queue: opaque backend queue identifier
+-        // returns: token that can be queried or waited (backend-dependent)
+-        virtual uintptr_t fence(uintptr_t queue) { return 0; }
+-    };
+-
+-    class HostBackend : public MemoryBackend {
+-        void* allocate(size_t bytes, size_t alignment) override;
+-        void deallocate(void* ptr, size_t bytes) noexcept override;
+-    };
+-
+-    class FakeBackend : public MemoryBackend {
+-        // For testing; tracks allocs/deallocs
+-        void* allocate(size_t bytes, size_t alignment) override;
+-        void deallocate(void* ptr, size_t bytes) noexcept override;
+-    };
+-    ```
+-
+-    ### Memory Sizing & Arena Management
+-
+-    #### reserve() Strategy (Per-Thread)
+-
+-    Each thread calls `reserve()` once to configure its arena. The calling thread receives class requirements as `std::array`:
+-
+-    ```cpp
+-    // Example usage on thread 1:
+-    std::array<std::array<size_t, 2>, 3> reqs{{
+-        {6220800, 6220800},     // FrameEnhancer (2 blocks)
+-        {11059200, 0},          // Normalizer (1 block)
+-        {8294400, 0}            // MotionScorer (1 block)
+-    }};
+-    pool.reserve(reqs);  // Configures calling thread's arena
+-    ```
+-
+-    Algorithm:
+-    1. For each class, sort block sizes in **descending order** (largest first)
+-    2. For each position (0, 1, 2, ...), take the **maximum** across all classes
+-    3. Create blocks in arena for each non-zero max
+-
+-    Result for three examples:
+-    ```
+-    Class requirements (original):
+-      FrameEnhancer: {6220800, 6220800}
+-      Normalizer:    {11059200, 0}
+-      MotionScorer:  {8294400, 0}
+-
+-    After sorting descending per class:
+-      FrameEnhancer: {6220800, 6220800}  (already sorted)
+-      Normalizer:    {11059200, 0}       (already sorted)
+-      MotionScorer:  {8294400, 0}        (already sorted)
+-
+-    Position 0: max(6220800, 11059200, 8294400) = 11059200
+-    Position 1: max(6220800, 0, 0)               = 6220800
+-    Total:                                       17280000 bytes
+-    ```
+-
+-    **Thread semantics**:
+-    - Each thread calls `reserve()` independently (lazy arena initialization)
+-    - If a thread calls `reserve()` twice, the second call verifies compatibility or reconfigures
+-    - Different threads may call `reserve()` with different requirements
+-
+-    **Block reuse**:
+-    - A free block larger than requested serves smaller requests
+-    - Blocks are tagged with arena/thread to prevent cross-thread reuse
+-
+-    #### Config and Limits
+-
+-    ```cpp
+-    struct Config {
+-        size_t byte_limit;      // Max total bytes in-use per arena; 0 = unlimited
+-        bool strict;            // true: throw on limit; false: warn and grow
+-    };
+-    ```
+-
+-    Behavior:
+-    - **byte_limit = 0, strict = any**: unlimited growth
+-    - **byte_limit > 0, strict = true**: allocate() throws if would exceed
+-    - **byte_limit > 0, strict = false**: log warning, allocate anyway
+-
+-    Violation handler:
+-    - Called when block still live at scope exit (block_id, scope_id, bytes, ref_count)
+-    - Per-pool, registered via `set_violation_handler()`
+-    - Handler is noexcept (must not throw)
+-
+-    #### Statistics
+-
+-    Counters (per arena):
+-    - **reserved**: bytes pre-allocated in blocks
+-    - **in_use**: currently occupied bytes
+-    - **peak**: max in_use since last reset
+-    - **hits**: allocations served from free pool blocks
+-    - **misses**: allocations where no free block of exact size; served from larger block or backend
+-    - **fallbacks**: allocations that bypassed the pool entirely (backend direct, or OpenCV fallback)
+-    - **violations**: blocks still live at scope exit
+-
+-    #### Thread Safety
+-
+-    - Each thread gets its own arena (lazy-initialized)
+-    - Arena holds a list of free blocks and in-use blocks (per-block ref_count via shared_ptr)
+-    - Thread-local storage for arena lookup
+-    - Wrong-thread release: attempted release on wrong arena detected, violation handler called, neither arena corrupted
+-
+-    #### Block Lifetime and Shared Ownership
+-
+-    Blocks are `std::shared_ptr<Block>`:
+-    - Block is acquired (refcount incremented) when allocated to scope
+-    - Block is released (refcount decremented) when scope exits
+-    - Block is tagged with scope_id when acquired
+-    - If still live at scope exit, violation handler is called
+-    - Block is destroyed only when last reference dies (including escaped cv::Mat copies)
+-    - Thread exit or pool destruction does not destroy live blocks; they persist until released
+-
+-    ### Example Classes
+-
+-    Three example classes, each with two implementations:
+-
+-    #### FrameEnhancer
+-    - Input: 1920×1080 CV_8UC3 frame
+-    - Two variants: "bright" and "contrast" (6,220,800 bytes each)
+-    - Both held at once during processing
+-    - **Mutable members version**: two cv::Mat members
+-    - **Pooled version**: two cv::Mat acquired in ScratchScope
+-
+-    #### Normalizer
+-    - Input: 1280×720 CV_32FC3 image
+-    - Size: 11,059,200 bytes (1280 × 720 × 3 × sizeof(float))
+-    - **Mutable members version**: one cv::Mat member
+-    - **Pooled version**: one cv::Mat acquired in ScratchScope
+-
+-    #### MotionScorer
+-    - Input: 1920×1080 frame stream
+-    - Accumulator: CV_32FC1 (8,294,400 bytes, 1920 × 1080 × sizeof(float))
+-    - Must zero the buffer itself
+-    - Previous frame is persistent state (stays a member)
+-    - **Mutable members version**: accumulator as member
+-    - **Pooled version**: accumulator acquired in ScratchScope, zeroed per call
+-
+-    ### Demo Program
+-
+-    Runs all three classes in a loop on one thread, prints:
+-    - Bytes held **before** pool setup (mutable members version): ~31,795,200
+-    - Bytes held **after** pool + pooled version: ~17,280,000
+-    - Demonstrate that pool is working and saving memory
+-
+-    ## Unit Tests (GoogleTest)
+-
+-    ### Allocation Tests
+-
+-    1. **Block alignment**: Blocks are 64-byte aligned; a released block is reused
+-    2. **Warm-up**: No new block allocation after 1,000 loops with same scope/block pattern
+-    3. **reserve() calculation**: Three examples yield 17,280,000 bytes
+-    4. **Dynamic growth**: New, larger resolution grows arena; `reconfigure()` trims it
+-    5. **Strict limits**: Exceeding byte limit throws and leaves pool usable
+-    6. **Invalid requests**: Zero-size and overflowing requests rejected
+-    7. **Multiple threads**: Each thread has independent reserve() and arena
+-
+-    ### Ownership & Guard Tests
+-
+-    1. **Non-overlapping**: Two live requests never overlap (blocks are distinct)
+-    2. **Stored references**: 
+-    - A cv::Mat copy (or ROI, header) increments block ref_count
+-    - Block stays reserved until all copies destroyed
+-    - Block not handed to another scope while still live
+-    3. **Reassignment**: Reassigning a scoped cv::Mat (old Mat destroyed, new acquired) doesn't cause false violation
+-    4. **Exception safety**: Exception inside scope returns all blocks (destructor runs)
+-    5. **Nested scopes**: 
+-    - Inner scope releases before outer
+-    - No shared blocks between scopes
+-    - Violation at inner scope exit reported for inner blocks only
+-    6. **Scope isolation**: 
+-    - Allocation outside scope not tracked; not under pool management
+-    - Allocator fallback detected: check `Mat.u->currAllocator`
+-
+-    ### Type Tests
+-
+-    1. **MemoryPool<float>**: 
+-    - Gives CV_32F views (Span<float>)
+-    - CV_8U rejected at runtime (allocate() throws BadAlloc)
+-    2. **MemoryPool<std::byte>**: 
+-    - Serves CV_8U and CV_32F from one pool
+-    - Correct alignment and type interpretation
+-    3. **Compile-time guards**: 
+-    - Unsupported views fail to compile
+-    - `MemoryPool<bool>` fails to compile
+-
+-    ### Violation Detection Tests
+-
+-    1. **Block still live at scope exit**: Tag block with scope_id; don't call deallocate(); report violation
+-    2. **deallocate() removes tag**: After deallocate() runs, Mat still exists but block is no longer tagged; no violation
+-    3. **Escaped Mat no violation**: Mat copy escapes; block is not tagged at scope exit (deallocate ran); no violation
+-    4. **Wrong-thread violation**: One arena tagged a block; another arena tried to deallocate; not found; violation reported
+-
+-    ### Thread Tests
+-
+-    1. **Thread isolation**: Two threads get separate arenas; can call `reserve()` independently
+-    2. **Stress**: Parallel stress (many threads, many iterations) passes under TSan
+-    3. **Wrong-thread access**: Attempted release on wrong thread detected, violation reported, neither arena corrupted
+-    4. **Thread exit**: Arena not destroyed if blocks are still live (shared ownership)
+-    5. **Escaped Mat outliving thread**: 
+-    - Thread 1 acquires and escapes a Mat (e.g., returns it)
+-    - Thread 1 exits
+-    - Thread 2 or main can still use the Mat (data valid)
+-    - Block not destroyed until Mat destroyed
+-    6. **Escaped Mat outliving pool**: 
+-    - Create pool, acquire and escape a Mat
+-    - Destroy pool
+-    - Mat is still valid (block kept alive by shared_ptr)
+-    - Destroying Mat frees the block
+-
+-    ### Integration Tests
+-
+-    1. **Shared modules**: Two shared libraries in one process use same pool instance
+-    2. **Identical output**: Pooled and member-buffer versions give identical results
+-    3. **Poisoning on**: With debug poisoning enabled, pooled version still correct (poison doesn't affect logic)
+-    4. **OpenCV fallback detection**: 
+-    - Acquire block with strict byte limit
+-    - If limit exceeded, OpenCV falls back to default allocator
+-    - Check `Mat.u->currAllocator` to detect fallback
+-    - Failure handler should be called
+-    5. **Strict mode with cv::Mat**: 
+-    - Set strict limit, reserve blocks
+-    - Request Mat exceeding limit
+-    - allocate() throws
+-    - Exception propagates to scope.get() caller
+-    - Pool remains usable
+-    - Next request within limit succeeds
+-
+-    ## Implementation Phases
+-
+-    ### Phase 1: Core Library
+-    - MemoryBackend interface: HostBackend, FakeBackend
+-    - BackendAllocator<T> custom allocator
+-    - MemoryPool<T> template with per-thread arenas
+-    - ScratchScope guard with `.get<View>()` specializations
+-    - PoolMatAllocator for cv::Mat backing
+-    - Explicit template instantiations: MemoryPool<float>, MemoryPool<std::byte>
+-    - Configuration, statistics, violation handlers
+-
+-    ### Phase 2: Example Classes & Demo
+-    - FrameEnhancer (mutable + pooled versions)
+-    - Normalizer (mutable + pooled versions)
+-    - MotionScorer (mutable + pooled versions)
+-    - Demo program: memory before/after
+-
+-    ### Phase 3: Tests & Validation
+-    - GoogleTest suite (all categories)
+-    - CMake presets for ASan+UBSan, TSan
+-    - Integration tests
+-    - README and documentation
+-
+-    ## Known Limitations
+-
+-    - **Raw pointers escaping pool blocks**: Not detected (Span<U> escape not tracked)
+-    - **GPU memory**: Not supported in this iteration
+-    - **Custom backends**: Limited to HostBackend and FakeBackend initially
+-
+-    ## OpenCV Integration Details
+-
+-    ### Verification Tasks
+-    - MatAllocator virtual method signatures from installed `opencv2/core/mat.hpp` (line 478+):
+-      ```cpp
+-      class CV_EXPORTS MatAllocator {
+-      public:
+-          virtual UMatData* allocate(int dims, const int* sizes, int type,
+-                                     void* data, size_t* step, 
+-                                     AccessFlag flags, UMatUsageFlags usageFlags) const = 0;
+-          virtual bool allocate(UMatData* data, AccessFlag accessflags, 
+-                                UMatUsageFlags usageFlags) const = 0;
+-          virtual void deallocate(UMatData* data) const = 0;
+-          virtual void map(UMatData* data, AccessFlag accessflags) const;
+-          virtual void unmap(UMatData* data) const;
+-          virtual void download(UMatData* data, void* dst, int dims, 
+-                                const size_t sz[], ...) const;
+-          virtual void upload(UMatData* data, const void* src, int dims, 
+-                              const size_t sz[], ...) const;
+-      };
+-      ```
+-    - Block metadata stored in cv::UMatData::userdata (custom deleter, scope_id, shared_ptr<Block>)
+-    - Exception handling: scope.get() acquires block before allocate() to avoid OpenCV fallback
+-    - Detecting fallback: check `Mat.u->currAllocator == custom_allocator_ptr`
+-
+-    ### Expected Behavior: Acquisition Before cv::Mat::create()
+-
+-    The critical difference: **block is acquired and tagged BEFORE entering cv::Mat constructor**:
+-
+-    ```
+-    ScratchScope.get<cv::Mat>(rows, cols, type):
+-      1. Try arena.allocate(bytes)
+-      2. If limit exceeded in step 1, throw to caller (not caught by OpenCV)
+-      3. If step 1 succeeds, block acquired and tagged with scope_id
+-      4. Call cv::Mat::create() with our allocator
+-      5. cv::Mat constructor calls allocator.allocate(), gets pre-acquired block
+-      6. Mat is returned; block is live with scope tag
+-      7. If Mat is copied or ROI'd, OpenCV increments ref; block stays tagged with scope_id
+-      8. At scope exit, check: is block still tagged? Yes -> violation
+-    ```
+-
+-    This ensures limit errors reach the caller without OpenCV silently falling back.
+-
+-    ### deallocate() Removes Scope Tag
+-
+-    ```
+-    PoolMatAllocator.deallocate(UMatData* u):
+-      1. Look up userdata: scope_id, block reference
+-      2. Remove scope_id tag from block (or mark deallocate() as called)
+-      3. Release block reference (refcount--; may return to pool)
+-      4. At scope exit, block no longer tagged -> no violation
+-      5. If Mat was copied, copy still lives; block stays in memory
+-      6. When last Mat copy destroyed, deallocate() called again (safe)
+-    ```
+-
+-    ### Why Scope Tag, Not ref_count > 1
+-
+-    - ref_count > 1 means OpenCV has copies (Mat, ROI, header)
+-    - Those copies are **legitimate escapes**: they should live past scope
+-    - Violation is: **scope acquiring a block and not releasing it** (deallocate() not called)
+-    - Two different Mat copies from two scopes can point to same block; only original scope's tag matters
+-
+-    ---
+-
+-    **Status**: Design complete, ready for spike implementation.
++# MemoryPool design
++
++## Goal
++
++Reduce resident memory. Scratch buffers live for one `process()` call, so the
++classes on a thread can share them. Contents are never kept between calls.
++
++## Parts
++
++| Part | Role |
++|---|---|
++| `MemoryBackend` | where memory comes from (`HostBackend`, `FakeBackend`) |
++| `BackendAllocator<T>` | lets `std::vector<T>` use a backend, 64-byte aligned |
++| `MemoryPool<T>` | typed front end; blocks are `std::vector<T>` |
++| `PoolCore`, `Arena` | type-independent; one arena per pool and thread |
++| `ScratchScope` | stack-only lease; creates the views |
++| pool `cv::MatAllocator` | returns a block when the last `cv::Mat` reference dies |
++
++## Sizing
++
++A declaration is a list of sizes held at the same time. The arena's free blocks
++and the declaration are both sorted largest first and compared position by
++position. A block that is too small is replaced; extra blocks stay. Requests take
++the smallest free block that fits, which always succeeds after a declaration,
++in any order.
++
++## Threads
++
++- Arenas are `thread_local` and created on first use by the thread that runs the
++  code. Objects hold only a pool pointer, so they can move between threads.
++- An arena is freed when its thread exits.
++- Each arena has a mutex, because an escaped Mat may be released elsewhere.
++- Lock order: pool mutex, then arena mutex.
++
++## Ownership and safety
++
++- A block is held until `cv::MatAllocator::deallocate`, that is, after the last
++  copy or ROI is gone. A block is therefore never given to two users.
++- A scope that ends with a Mat alive reports a violation.
++- An escaped Mat stays valid after its thread or pool is gone: the block shares
++  ownership of the backend.
++- OpenCV swallows exceptions thrown by a custom allocator and falls back to its
++  default one. So the block is acquired *before* `Mat::create`, limit errors
++  reach the caller, and the result is checked to use the pool allocator.
++
++## Limitations
++
++- `Span<U>` and raw pointers are not tracked.
++- A pooled Mat re-created with another size or type leaves the pool (counted).
++- Sharing works only between classes on the same thread. N threads need N arenas.
++- Arenas do not shrink by themselves; call `trim()` on the owning thread.
++- `byte_limit` applies per thread.
++- Each `mat()` call makes two small heap allocations for bookkeeping
++  (the lease and OpenCV's `UMatData`); the pixel buffer is reused.
++- Only host memory is implemented.
++
++## GPU memory (not implemented)
++
++`MemoryBackend` can serve pinned or CUDA device memory, but `cv::cuda::GpuMat`,
++`NvBufSurface`, CV-CUDA tensors and stream synchronisation (buffers must not be
++reused while the GPU still reads them) each need their own view and release
++rules. Agree these with the developer of the GPU code before adding them.

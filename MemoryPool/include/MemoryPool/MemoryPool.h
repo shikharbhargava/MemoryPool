@@ -1,97 +1,93 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <map>
+#include <initializer_list>
 #include <memory>
-#include <mutex>
-#include <thread>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+#include <opencv2/core.hpp>
+
+#include "MemoryPool/BackendAllocator.h"
+#include "MemoryPool/PoolCore.h"
 
 namespace memorypool {
 
-class MemoryBackend;
-class ScratchScope;
-class Arena;
-
-template <typename T>
+/// Per-thread scratch memory. T = std::byte serves any element type; any other
+/// T serves only views of that element type.
+template <typename T = float>
 class MemoryPool {
+    static_assert(!std::is_same<T, bool>::value, "MemoryPool<bool> is not supported");
+    static_assert(std::is_same<T, std::byte>::value || std::is_arithmetic<T>::value,
+                  "T must be std::byte or an arithmetic type");
+
 public:
-    struct Config {
-        size_t byte_limit = 0;
-        bool strict = false;
-    };
+    using Config = PoolConfig;
+    using Stats = PoolStats;
 
-    struct Stats {
-        size_t reserved = 0;
-        size_t in_use = 0;
-        size_t peak = 0;
-        size_t hits = 0;
-        size_t misses = 0;
-        size_t fallbacks = 0;
-        size_t violations = 0;
-    };
-
-    using ViolationHandler = std::function<void(
-        uint64_t block_id,
-        uint64_t scope_id,
-        size_t bytes,
-        uint32_t ref_count)>;
-
-    explicit MemoryPool(MemoryBackend* backend,
-                        Config config = {.byte_limit = 0, .strict = false});
-    ~MemoryPool();
+    explicit MemoryPool(std::shared_ptr<MemoryBackend> backend = std::make_shared<HostBackend>(),
+                        Config config = Config())
+        : core_(std::make_shared<detail::PoolCore>(std::move(backend), config, &make_block,
+                                                   depth())) {}
 
     MemoryPool(const MemoryPool&) = delete;
     MemoryPool& operator=(const MemoryPool&) = delete;
-    MemoryPool(MemoryPool&&) = delete;
-    MemoryPool& operator=(MemoryPool&&) = delete;
 
-    void set_violation_handler(ViolationHandler handler) noexcept;
+    /// Make sure the calling thread's arena can hold these buffers at the same
+    /// time. Sizes are in bytes. Repeated calls keep the largest size at each
+    /// position (largest first); they never add up.
+    void reserve(const std::vector<std::size_t>& sizes) {
+        core_->local_arena()->reserve(*core_, sizes);
+    }
+    void reserve(std::initializer_list<std::size_t> sizes) {
+        reserve(std::vector<std::size_t>(sizes));
+    }
 
-    template <size_t NumClasses, size_t MaxBlocksPerClass>
-    void reserve(
-        const std::array<std::array<size_t, MaxBlocksPerClass>, NumClasses>&
-            class_requirements);
+    /// Free the calling thread's unused blocks (for example after a resolution drop).
+    void trim() {
+        if (auto arena = core_->find_local_arena()) arena->trim();
+    }
 
-    // ═══════════════════════════════════════════════════════════
-    // Lazy per-thread reservation
-    // ═══════════════════════════════════════════════════════════
-    /// Reserve buffers for current thread (lazy initialization)
-    /// Call from worker thread on first use with std::call_once
-    /// Can be called multiple times; each call accumulates buffers
-    void reserve_buffers(const std::vector<size_t>& buffer_sizes);
-    
-    /// Convenience overload with initializer list
-    /// Example: pool->reserve_buffers({SIZE1, SIZE2, SIZE3});
-    void reserve_buffers(std::initializer_list<size_t> buffer_sizes);
+    Stats stats() const { return core_->stats(); }  ///< all threads
+    Stats thread_stats() const {
+        auto arena = core_->find_local_arena();
+        return arena ? arena->stats() : Stats();
+    }
+    /// Block sizes of the calling thread, largest first.
+    std::vector<std::size_t> thread_block_sizes() const {
+        auto arena = core_->find_local_arena();
+        return arena ? arena->block_sizes() : std::vector<std::size_t>();
+    }
 
-    void reconfigure(Config config);
-
-    Stats stats() const;
-
-    ScratchScope acquire_scope();
-
-    // For internal use
-    std::shared_ptr<Arena> get_or_create_arena();
-    MemoryBackend* backend() const { return backend_; }
-    Config config() const { return config_; }
+    void set_config(Config config) { core_->set_config(config); }
+    void set_violation_handler(ViolationHandler handler) {
+        core_->set_violation_handler(std::move(handler));
+    }
 
 private:
     friend class ScratchScope;
 
-    MemoryBackend* backend_;
-    Config config_;
-    ViolationHandler violation_handler_;
+    struct VectorBlock : detail::BlockStorage {
+        std::vector<T, BackendAllocator<T>> values;
+        VectorBlock(std::size_t bytes, const std::shared_ptr<MemoryBackend>& backend)
+            : values(bytes / sizeof(T), T(), BackendAllocator<T>(backend)) {
+            data = values.data();
+            capacity = bytes;
+        }
+    };
+    static std::unique_ptr<detail::BlockStorage> make_block(
+        std::size_t bytes, const std::shared_ptr<MemoryBackend>& backend) {
+        return std::make_unique<VectorBlock>(bytes, backend);
+    }
+    static constexpr int depth() {
+        if constexpr (std::is_same<T, std::byte>::value)
+            return -1;
+        else
+            return cv::DataDepth<T>::value;
+    }
 
-    std::mutex pools_mutex_;
-    std::map<std::thread::id, std::shared_ptr<Arena>> arenas_;
-
-    // Statistics
-    mutable std::mutex stats_mutex_;
-    Stats stats_;
+    std::shared_ptr<detail::PoolCore> core_;
 };
 
 }  // namespace memorypool
-

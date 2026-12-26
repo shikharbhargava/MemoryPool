@@ -1,281 +1,95 @@
-# MemoryPool: Host-Memory Management for Video Processing
+# MemoryPool
 
-A C++17 thread-safe memory pool library designed for video processing pipelines. Eliminates per-frame allocations by pre-allocating fixed-size, 64-byte aligned blocks and managing them through scoped, non-copyable guards.
+Shared scratch memory for video-processing classes (C++17, OpenCV, host memory).
 
-## Features
-
-- **Fixed-size blocks**: Pre-allocated, never resized; 64-byte aligned
-- **Thread isolation**: One arena per thread, independent reserve() calls
-- **OpenCV integration**: Custom `cv::MatAllocator` for `cv::Mat` backing
-- **Exception-safe**: Returns blocks even if exceptions occur mid-scope
-- **Violation detection**: Tracks blocks still live at scope exit
-- **Statistics**: Reserved, in-use, peak, hits, misses, fallbacks, violations
-- **Flexible backends**: `HostBackend` (malloc/free), `FakeBackend` (testing), extensible for CUDA
-- **Type safety**: `MemoryPool<float>`, `MemoryPool<std::byte>` with compile-time view validation
-
-## Building
-
-### Prerequisites
-
-- Ubuntu 22.04 or 24.04, x86_64
-- C++17 compiler (g++ 10+)
-- OpenCV 4.6+ (distro packages)
-- CMake 3.12+
-- GoogleTest (included in `deps/`)
-
-### Build
-
-```bash
-cd /mnt/g/github/MemoryPool
-mkdir build && cd build
-cmake ..
-make
-```
-
-### Run Tests
-
-```bash
-cd build
-ctest --output-on-failure
-# or directly:
-./bin/MemoryPool_tests
-```
-
-### Run Demo
-
-```bash
-./bin/demo
-```
+Classes that each keep `mutable` buffers hold that memory all the time, although
+they only use it inside `process()`. With the pool, the classes that run on one
+thread share one set of buffers.
 
 ## Usage
 
-### Basic Allocation
-
 ```cpp
-#include "MemoryPool/MemoryPool.h"
+#include "MemoryPool.h"
 
-using namespace memorypool;
+using memorypool::MemoryPool;
+using memorypool::ScratchScope;
 
-// Create a pool with host backend
-HostBackend backend;
-MemoryPool<std::byte> pool(&backend);
+class A {
+public:
+    explicit A(MemoryPool<std::byte>* pool) : pool_(pool) {}
 
-// Define class requirements (NumClasses=3, MaxBlocksPerClass=2)
-std::array<std::array<size_t, 2>, 3> requirements{{
-    {6220800, 6220800},     // Class 0: two 6.2MB buffers
-    {11059200, 0},          // Class 1: one 11MB buffer
-    {8294400, 0}            // Class 2: one 8.3MB buffer
-}};
+    void process() const {
+        // Sizes in bytes, all buffers held at the same time.
+        ScratchScope scope(*pool_, {SIZE1, SIZE2, SIZE3});
+        cv::Mat a = scope.mat(rows1, cols1, type1);
+        cv::Mat b = scope.mat(rows2, cols2, type2);
+        cv::Mat c = scope.mat(rows3, cols3, type3);
+        // ... results that leave process() must be copies (clone()).
+    }  // every buffer goes back to the pool here
 
-// Pre-allocate blocks for this thread
-pool.reserve(requirements);  // Total: 17.2 MB pre-allocated
-
-// Use pool in a scope
-{
-    ScratchScope scope(&pool);
-    
-    // Acquire buffers
-    cv::Mat buffer1 = scope.get_mat_32fc3(1920, 1080);  // 11.1MB float buffer
-    cv::Mat buffer2 = scope.get_mat_32fc1(1920, 1080);  // 8.3MB accumulator
-    
-    // Process...
-    
-    // Automatically released at scope exit
-}
-```
-
-### Example Classes
-
-Three example classes demonstrating the pattern:
-
-1. **FrameEnhancer**: 1920×1080 CV_8UC3, two variants (6.2MB each)
-2. **Normalizer**: 1280×720 CV_32FC3 (11.1MB)
-3. **MotionScorer**: 1920×1080 CV_32FC1 accumulator (8.3MB)
-
-Mutable member versions vs. pooled versions show 31.8MB → 17.3MB reduction.
-
-#### Mutable Member Version
-
-```cpp
-class FrameEnhancer {
 private:
-    cv::Mat bright_buffer_;
-    cv::Mat contrast_buffer_;
+    MemoryPool<std::byte>* pool_;
 };
 ```
 
-#### Pooled Version
+No `std::once_flag` and no separate `reserve()` call are needed. The first call
+on a thread allocates on that thread; later calls find the buffers already there.
+Objects may be created on one thread and moved to or used on another.
 
-```cpp
-class FrameEnhancer {
-    cv::Mat process(const cv::Mat& input) {
-        ScratchScope scope(pool_);
-        auto bright = scope.get_mat_8uc3(HEIGHT, WIDTH);
-        auto contrast = scope.get_mat_8uc3(HEIGHT, WIDTH);
-        // ...
-        return result;  // Buffers released at scope exit
-    }
-};
-```
+`pool.reserve({...})` is also available, to allocate ahead of the first scope.
 
-## Design Assumptions
+## Sizing
 
-- Video pipeline calls `process(frame)` on objects once per event loop, on fixed threads
-- Each class needs 6–12 MB scratch memory per call, sometimes multiple variants
-- Contents never needed after `process()` returns
-- Ubuntu 22.04/24.04, x86_64, C++17, OpenCV (distro), GoogleTest
-- No GPU or DeepStream integration
+Each thread keeps the **per-position maximum** of the declarations made on it,
+largest first. Declarations never add up.
 
-## Architecture
+| Thread | Classes | Declarations (MiB) | Arena |
+|---|---|---|---|
+| 1 | A, B, C | {10,8,6}, {6}, {10,5} | 10+8+6 = 24 MiB |
+| 2 | A, B | {10,8,6}, {6} | 24 MiB |
+| 3 | C | {10,5} | 15 MiB |
 
-### Components
+Total 63 MiB, against 90 MiB as class members.
+`MemoryPool/tests/scenario_test.cpp` checks this case in every call order.
 
-- **MemoryBackend**: Interface for allocation strategies
-  - `HostBackend`: Standard malloc/free
-  - `FakeBackend`: Test backend with stats
-  
-- **BackendAllocator<T>**: std::allocator wrapper for backend
-  
-- **Arena**: Per-thread block management
-  - Tracks free and in-use blocks
-  - Maintains statistics
-  
-- **MemoryPool<T>**: Main template
-  - Manages per-thread arenas (lazy initialization)
-  - `reserve()`: Pre-allocate blocks based on class requirements
-  - `acquire_scope()`: Returns `ScratchScope`
-  - `stats()`: Aggregated statistics
-  
-- **ScratchScope**: Stack-only, non-copyable, non-movable scope guard
-  - `get<View>(...)`: Acquire views with compile-time validation
-  - Automatically releases at destruction
-  
-- **PoolMatAllocator**: Custom cv::MatAllocator
-  - Integrates pool with OpenCV
-  - Stores metadata in `UMatData::userdata`
-  - Exception-safe (block acquired before cv::Mat::create())
+This assumes the classes on a thread run one after another. A scope opened while
+another is open on the same thread gets its own buffers.
 
-### Memory Sizing (reserve)
+If you skip the declaration (`ScratchScope scope(pool)`), buffers are allocated
+on demand. It is safe, but the arena can end up larger than the maximum above.
 
-For each thread, `reserve()` takes class requirements as:
-```cpp
-std::array<std::array<size_t, MaxBlocksPerClass>, NumClasses>
-```
+## Rules
 
-Algorithm:
-1. For each class, sort block sizes descending (already done by user)
-2. For each position, take the maximum across classes
-3. Allocate blocks for each non-zero maximum
+1. No buffer may be kept after `process()`. A `cv::Mat` copy or ROI that survives
+   its scope is reported (stderr, or your `set_violation_handler`) and counted in
+   `stats().violations`. Its memory is not reused while it is alive.
+2. `Span<U>` and raw pointers are **not** tracked. Do not keep them.
+3. Do not let OpenCV re-create a pooled Mat with another size or type. It would
+   silently use normal heap memory. `ScratchScope::fallback_count()` counts this.
+4. A `cv::Mat` that you build yourself over `m.data` is a raw pointer (rule 2).
 
-Example:
-```
-Input:  {{6.2MB, 6.2MB}, {11MB, 0}, {8.3MB, 0}}
-Pos 0:  max(6.2, 11, 8.3) = 11MB
-Pos 1:  max(6.2, 0, 0) = 6.2MB
-Total:  17.2MB pre-allocated
-```
+## API
 
-## Statistics
+| Call | Purpose |
+|---|---|
+| `MemoryPool<T>(backend, config)` | `T = std::byte` serves any type; `float` (default) and other arithmetic types serve only that depth |
+| `ScratchScope(pool, {bytes...})` | lease with declared sizes |
+| `scope.mat(rows, cols, type)` | pooled `cv::Mat` |
+| `scope.get<cv::Mat_<U>>(rows, cols)`, `scope.get<memorypool::Span<U>>(n)` | typed views |
+| `pool.stats()`, `pool.thread_stats()` | all threads, or the calling thread |
+| `pool.thread_block_sizes()` | what the calling thread holds |
+| `pool.trim()` | free the calling thread's unused buffers |
+| `PoolConfig{byte_limit, strict, poison}` | per-thread limit; fill returned buffers with 0xCD |
 
-```cpp
-MemoryPool<std::byte>::Stats stats = pool.stats();
+## Build and test
 
-// stats.reserved:  Total pre-allocated bytes
-// stats.in_use:    Currently allocated to scopes
-// stats.peak:      Max in_use since last reset
-// stats.hits:      Allocations from free pool blocks
-// stats.misses:    Allocations requiring new blocks (larger or none available)
-// stats.fallbacks: Allocations bypassing pool (backend direct)
-// stats.violations:Blocks still live at scope exit
-```
-
-## Limitations
-
-- **Raw pointers escaping**: Span<U> escapes to raw pointers are not detected
-- **GPU memory**: Not supported in this iteration
-- **Custom backends**: Currently HostBackend and FakeBackend only
-
-## Testing
-
-### Test Categories
-
-1. **Allocation**: Block alignment, warm-up, reserve calculation, growth, limits, invalid requests
-2. **Ownership & Guard**: Non-overlapping, stored references, reassignment, exception safety, nested scopes, isolation
-3. **Types**: float views, byte mixed types, compile-time validation, bool rejection
-4. **Threads**: Isolation, stress, wrong-thread access, thread exit, escaped Mats
-5. **Integration**: Shared modules, identical output, poisoning, fallback detection, strict throw
-
-### Run Tests
+Needs CMake, a C++17 compiler and OpenCV (`libopencv-dev`). GoogleTest is in `deps/`.
 
 ```bash
-cd build
-./bin/MemoryPool_tests          # Basic unit tests
-./bin/demo                       # Demo: before/after memory usage
+cmake --preset default && cmake --build build -j && ctest --preset default
+./build/bin/Release/demo
 ```
 
-### ASan/UBSan/TSan
+The `debug`, `asan` and `tsan` presets build into their own directories.
 
-CMake presets available:
-```bash
-# In a fresh build directory:
-cmake -DCMAKE_BUILD_TYPE=Debug -DENABLE_ASAN=ON ..
-make
-ctest
-```
-
-## Development
-
-### Project Structure
-
-```
-MemoryPool/
-├── CMakeLists.txt              # Main project
-├── MemoryPool/
-│   ├── include/MemoryPool/
-│   │   ├── MemoryPool.h        # Main include
-│   │   ├── MemoryBackend.h     # Backend interface
-│   │   ├── BackendAllocator.h  # Custom allocator
-│   │   ├── Arena.h             # Per-thread arena
-│   │   ├── ScratchScope.h      # Scope guard
-│   │   ├── PoolMatAllocator.h  # OpenCV integration
-│   │   └── Examples.h          # Demo classes
-│   ├── src/                    # Implementation
-│   │   └── *.cpp
-│   ├── tests/                  # GoogleTest suite
-│   │   └── allocation_test.cpp
-│   └── CMakeLists.txt
-├── demo/                       # Demo program
-│   ├── demo.cpp
-│   └── CMakeLists.txt
-├── docs/
-│   └── design.md               # Full design spec
-└── build/                      # Build output
-```
-
-### Build System
-
-- CMake 3.12+
-- C++17 (-std=c++17 -pedantic-errors)
-- Shared library (libMemoryPool.so)
-- Static tests and demo
-
-## References
-
-- [Design Document](docs/design.md): Detailed architecture, test categories, expected behavior
-- OpenCV 4.6.0 `cv::MatAllocator` interface
-- C++17 standard (exceptions, smart pointers, templates)
-
-## Status
-
-**Phase 1-3 Complete**:
-- ✅ Core library structure (MemoryBackend, Arena, MemoryPool, ScratchScope)
-- ✅ Example classes (FrameEnhancer, Normalizer, MotionScorer)
-- ✅ Demo program (before/after memory usage)
-- ✅ Unit tests (5/5 passing)
-- ⏳ Full OpenCV integration and violation detection
-- ⏳ CMake presets for ASan/UBSan/TSan
-- ⏳ Comprehensive integration tests
-
-## Author
-
-Copilot (GitHub) - 2024
+See [docs/design.md](docs/design.md) for how it works and what it does not do.
