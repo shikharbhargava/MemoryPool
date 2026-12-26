@@ -102,4 +102,7 @@ private:
   std::shared_ptr<detail::PoolCore> core_;
 };
 
+template<typename T>
+using MemoryPoolPtr = std::shared_ptr<MemoryPool<T>>;
+
 }  // namespace memorypool

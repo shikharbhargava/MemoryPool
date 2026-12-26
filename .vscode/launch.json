@@ -5,11 +5,11 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "(gdb) Launch",
+      "name": "(gdb) Demo",
       "type": "cppdbg",
       "request": "launch",
-      "program": "${workspaceFolder}/build/install/memoryPool/bin/memoryPool",
-      "args": ["-i", "${workspaceFolder}/conf/input.json", "-vb"],
+      "program": "${workspaceFolder}/build/bin/Debug/demo",
+      "args": ["-i", "${workspaceFolder}/data/test_image.png", "-d", "-dd", "${workspaceFolder}/debug/"],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}/build/",
       "environment": [],

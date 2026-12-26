@@ -15,7 +15,8 @@ void ArgParser::addOption(const std::string &longName, const std::string &shortN
 {
   if (!required && defaultValue.empty())
   {
-    throw std::invalid_argument("Required options must have a default value.");
+    if (type != ArgTypes::BOOL && type != ArgTypes::STRING)
+      throw std::invalid_argument("Optional options must have a default value.");
   }
   if (longOptions.find(longName) != longOptions.end())
   {
@@ -84,7 +85,7 @@ void ArgParser::parse(const int argc, const char *argv[])
     const auto& opt = pair.second;
     if (opt.required && !opt.isSet)
     {
-      throw std::runtime_error("Missing required option: --" + name);
+      throw std::runtime_error("Missing required option: --" + name + "|-" + longOptions[name].shortName);
     }
   }
 }
@@ -125,7 +126,7 @@ void ArgParser::printHelp() const
     else
     {
       reqiured = "[optional]";
-      defaultValue = "[default: " + opt.value +"]";
+      defaultValue = "[default: " + (opt.value.empty() ? "{No default value}" : opt.value) + "]";
     }
 
     menu[i][0] = ss.str();
@@ -166,7 +167,7 @@ void ArgParser::handleOption(Option &opt, const char *argv[], int argc, int &i)
 
   if (i + 1 >= argc)
   {
-    throw std::runtime_error("Missing value for option: --" + opt.longName);
+    throw std::runtime_error("Missing value for option: --" + opt.longName + "|-" + opt.shortName);
   }
 
   std::string val = argv[++i];

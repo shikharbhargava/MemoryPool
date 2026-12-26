@@ -40,6 +40,8 @@ public:
   bool operator ==(const ArgTypes::type& other) const noexcept { return m_type == other; }
   bool operator ==(const char* other) const noexcept { return m_type == utils::from_string<ArgTypes>(other); }
   bool operator !=(const ArgTypes& other) const noexcept { return m_type != other.m_type; }
+  bool operator !=(const ArgTypes::type& other) const noexcept { return m_type != other; }
+  bool operator !=(const char* other) const noexcept { return m_type != utils::from_string<ArgTypes>(other); }
 private:
   type m_type = NUM_ARG_TYPES;
 };

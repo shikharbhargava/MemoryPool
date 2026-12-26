@@ -2,12 +2,21 @@
 
 #include <future>
 #include <iostream>
+#include <memory>
 #include <thread>
 #include <vector>
+#include <filesystem>
+#include <unordered_set>
 
 #include "Examples.h"
+#include "ArgParser.h"
+
+#include <opencv2/opencv.hpp>
 
 using memorypool::MemoryPool;
+using memorypool::MemoryPoolPtr;
+using Arguments::ArgParser;
+using Arguments::ArgTypes;
 
 namespace
 {
@@ -20,8 +29,8 @@ struct Pipeline
   examples::Normalizer normalizer;
   examples::MotionScorer scorer;
 
-  explicit Pipeline(MemoryPool<std::byte>* pool = nullptr)
-    : enhancer(pool), normalizer(pool), scorer(pool) {}
+  explicit Pipeline(MemoryPoolPtr<std::byte> pool = nullptr, bool debug = false, const std::string& debug_dir = "", int run_id = 0)
+    : enhancer(pool, debug, debug_dir, run_id), normalizer(pool, debug, debug_dir, run_id), scorer(pool, debug, debug_dir, run_id) {}
 
   void run(const cv::Mat& frame)
   {
@@ -33,46 +42,151 @@ struct Pipeline
   {
     return enhancer.member_bytes() + normalizer.member_bytes() + scorer.member_bytes();
   }
+
+  Pipeline() = delete;
+
+  Pipeline(const Pipeline&) = delete;
+  Pipeline& operator=(const Pipeline&) = delete;
+  Pipeline(Pipeline&&) = delete;
+  Pipeline& operator=(Pipeline&&) = delete;
 };
 
 }  // namespace
 
-int main()
+ArgParser parser_args(int argc, const char** argv)
 {
-  const cv::Mat frame(1080, 1920, CV_8UC3, cv::Scalar(100, 120, 140));
-  constexpr int kThreads = 3;
-  constexpr int kLoops = 20;
+  ArgParser parser;
+  parser.addOption("input", "i", ArgTypes::STRING, "Input image path", true, false, "");
+  parser.addOption("input_dir", "id", ArgTypes::STRING, "Input directory path (this option overrides --input)", true, false, "");
+  parser.addOption("debug", "d", ArgTypes::BOOL, "Enable debug mode", false, false, "false");
+  parser.addOption("debug_dir", "dd", ArgTypes::STRING, "Directory for debug output", true, false, "");
+  parser.addOption("run_id", "r", ArgTypes::INT, "Run ID for debug output", true, false, "0");
+  parser.addOption("threads", "t", ArgTypes::INT, "Number of threads", true, false, "3");
+  parser.addOption("loops", "l", ArgTypes::INT, "Number of loops", true, false, "4");
+  parser.addOption("mode", "m", ArgTypes::STRING, "Enable member mode ('m' for member, 'p' for pool)", true, true);
+  try
+  {
+    parser.parse(argc, argv);
+  }
+  catch (const std::exception &e)
+  {
+    std::cerr << "Error: " << e.what() << "\n";
+    parser.printHelp();
+    exit(1);
+  }
+  return parser;
+}
 
-  Pipeline members;
-  for (int i = 0; i < kLoops; ++i) members.run(frame);
+// Supported image file extensions for input directory scanning.
+const std::unordered_set<std::string> kImageExtensions = { ".png", ".jpg", ".jpeg", ".bmp", ".tiff" };
 
-  MemoryPool<std::byte> pool;
+void run_threads(
+  const std::vector<cv::Mat>& frames,
+  int kThreads,
+  int kLoops,
+  bool debug,
+  const std::string& debug_dir,
+  int run_id,
+  bool member_mode)
+{
+  MemoryPoolPtr<std::byte> pool = nullptr;
+  if (!member_mode)
+  {
+    std::cout << "Running in pool mode\n";
+    pool = std::make_shared<MemoryPool<std::byte>>();
+  }
+  else
+  {
+    std::cout << "Running in member mode\n";
+  }
   std::vector<std::thread> threads;
   std::vector<std::promise<void>> ready(kThreads);
   std::promise<void> finish;
   auto finished = finish.get_future().share();
+  std::vector<std::shared_ptr<Pipeline>> pipelines;
 
   for (int t = 0; t < kThreads; ++t)
   {
     // Created on the main thread, then moved to its own thread.
+    auto pipeline = std::make_shared<Pipeline>(pool, debug, debug_dir + "/pool_" + std::to_string(t), run_id);
+    pipelines.push_back(pipeline);
     threads.emplace_back(
-      [&frame, &ready, finished, t] (Pipeline pipeline)
+      [&frames = std::as_const(frames), &ready, finished, t, kLoops] (std::shared_ptr<Pipeline> pipeline)
       {
-        for (int i = 0; i < kLoops; ++i) pipeline.run(frame);
+        for (int i = 0; i < kLoops; ++i) pipeline->run(frames[i % frames.size()]);
         ready[t].set_value();
         finished.wait();  // keep the arena alive while main reads stats
       },
-      Pipeline(&pool));
+      std::move(pipelines.back()));
   }
   for (auto& r : ready) r.get_future().wait();
-  const auto stats = pool.stats();
+  memorypool::PoolStats stats;
+  if (pool) stats = pool->stats();
   finish.set_value();
   for (auto& t : threads) t.join();
-
-  const double member_total = static_cast<double>(members.member_bytes()) * kThreads;
+  double member_total = 0;
+  for (const auto& pipeline : pipelines)
+    member_total += static_cast<double>(pipeline->member_bytes());
   std::cout << "Scratch memory, " << kThreads << " threads, one pipeline each\n"
-    << "  class members : " << member_total / MiB << " MiB\n"
+    << "  class members: " << member_total / MiB << " MiB\n"
     << "  memory pool   : " << static_cast<double>(stats.reserved) / MiB << " MiB\n"
     << "  hits " << stats.hits << ", blocks allocated " << stats.misses
     << ", violations " << stats.violations << "\n";
+}
+
+int main(int argc, const char** argv)
+{
+  ArgParser parser = parser_args(argc, argv);
+  bool debug = parser.get<bool>("debug");
+  std::string debug_dir = parser.get<std::string>("debug_dir");
+  if (debug)
+  {
+    if (debug_dir.empty())
+    {
+      std::cerr << "Debug mode requires a debug directory.\n";
+      return 1;
+    }
+    else
+    {
+      // make sure the debug directory exists
+      std::filesystem::create_directories(debug_dir);
+    }
+  }
+  int run_id = parser.get<int>("run_id");
+  std::string input_path = parser.get<std::string>("input");
+
+  std::vector<cv::Mat> frames;
+  std::string input_dir = parser.get<std::string>("input_dir");
+  if (!input_path.empty()) frames.push_back(cv::imread(input_path));
+  else if (!input_dir.empty())
+  {
+    for (const auto& entry : std::filesystem::directory_iterator(input_dir))
+    {
+      if (entry.is_regular_file())
+      {
+        const std::string ext = entry.path().extension().string();
+        if (kImageExtensions.count(ext))
+        {
+          frames.push_back(cv::imread(entry.path().string()));
+        }
+      }
+    }
+  }
+  if (frames.empty())
+  {
+    frames.push_back(cv::Mat(1080, 1920, CV_8UC3, cv::Scalar(100, 120, 140)));
+  }
+
+  const int kThreads = parser.get<int>("threads");
+  const int kLoops = frames.size() == 1 ? parser.get<int>("loops") : frames.size();
+  const std::string mode = parser.get<std::string>("mode");
+  if (mode != "m" && mode != "p")
+  {
+    std::cerr << "Invalid mode: " << mode << "\n";
+    return 1;
+  }
+  bool member_mode = (mode == "m");
+
+  run_threads(frames, kThreads, kLoops, debug, debug_dir, run_id, member_mode);
+  return 0;
 }

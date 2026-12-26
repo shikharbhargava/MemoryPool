@@ -24,3 +24,9 @@ deps/googletest/build/
 *.so
 *.a
 *.dylib
+
+# Debug directory
+debug/
+
+# Data
+data/
