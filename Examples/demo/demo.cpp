@@ -30,7 +30,7 @@ struct Pipeline
   examples::Normalizer normalizer;
   examples::MotionScorer scorer;
 
-  MemoryPoolPtr<std::byte> pool;  // nullptr: member mode
+  MemoryPoolPtr<std::byte> pool = nullptr;  // nullptr: member mode
 
   explicit Pipeline(MemoryPoolPtr<std::byte> pool_in = nullptr, bool debug = false, const std::string& debug_dir = "")
     : enhancer(pool_in, debug, sub_dir(debug_dir, "enhancer")),
