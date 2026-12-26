@@ -29,8 +29,8 @@ struct Pipeline
   examples::Normalizer normalizer;
   examples::MotionScorer scorer;
 
-  explicit Pipeline(MemoryPoolPtr<std::byte> pool = nullptr, bool debug = false, const std::string& debug_dir = "", int run_id = 0)
-    : enhancer(pool, debug, debug_dir, run_id), normalizer(pool, debug, debug_dir, run_id), scorer(pool, debug, debug_dir, run_id) {}
+  explicit Pipeline(MemoryPoolPtr<std::byte> pool = nullptr, bool debug = false, const std::string& debug_dir = "")
+    : enhancer(pool, debug, debug_dir), normalizer(pool, debug, debug_dir), scorer(pool, debug, debug_dir) {}
 
   void run(const cv::Mat& frame)
   {
@@ -86,18 +86,20 @@ void run_threads(
   int kLoops,
   bool debug,
   const std::string& debug_dir,
-  int run_id,
   bool member_mode)
 {
   MemoryPoolPtr<std::byte> pool = nullptr;
+  std::string mode;
   if (!member_mode)
   {
     std::cout << "Running in pool mode\n";
     pool = std::make_shared<MemoryPool<std::byte>>();
+    mode = "pool";
   }
   else
   {
     std::cout << "Running in member mode\n";
+    mode = "member";
   }
   std::vector<std::thread> threads;
   std::vector<std::promise<void>> ready(kThreads);
@@ -108,7 +110,7 @@ void run_threads(
   for (int t = 0; t < kThreads; ++t)
   {
     // Created on the main thread, then moved to its own thread.
-    auto pipeline = std::make_shared<Pipeline>(pool, debug, debug_dir + "/pool_" + std::to_string(t), run_id);
+    auto pipeline = std::make_shared<Pipeline>(pool, debug, debug_dir + "/" + mode + "/thread_" + std::to_string(t));
     pipelines.push_back(pipeline);
     threads.emplace_back(
       [&frames = std::as_const(frames), &ready, finished, t, kLoops] (std::shared_ptr<Pipeline> pipeline)
@@ -117,16 +119,16 @@ void run_threads(
         ready[t].set_value();
         finished.wait();  // keep the arena alive while main reads stats
       },
-      std::move(pipelines.back()));
+      pipelines.back());
   }
   for (auto& r : ready) r.get_future().wait();
   memorypool::PoolStats stats;
   if (pool) stats = pool->stats();
-  finish.set_value();
-  for (auto& t : threads) t.join();
   double member_total = 0;
   for (const auto& pipeline : pipelines)
     member_total += static_cast<double>(pipeline->member_bytes());
+  finish.set_value();
+  for (auto& t : threads) t.join();
   std::cout << "Scratch memory, " << kThreads << " threads, one pipeline each\n"
     << "  class members: " << member_total / MiB << " MiB\n"
     << "  memory pool   : " << static_cast<double>(stats.reserved) / MiB << " MiB\n"
@@ -138,6 +140,7 @@ int main(int argc, const char** argv)
 {
   ArgParser parser = parser_args(argc, argv);
   bool debug = parser.get<bool>("debug");
+  int run_id = parser.get<int>("run_id");
   std::string debug_dir = parser.get<std::string>("debug_dir");
   if (debug)
   {
@@ -149,10 +152,10 @@ int main(int argc, const char** argv)
     else
     {
       // make sure the debug directory exists
+      debug_dir = std::filesystem::absolute(debug_dir + "/run_" + std::to_string(run_id));
       std::filesystem::create_directories(debug_dir);
     }
   }
-  int run_id = parser.get<int>("run_id");
   std::string input_path = parser.get<std::string>("input");
 
   std::vector<cv::Mat> frames;
@@ -187,6 +190,6 @@ int main(int argc, const char** argv)
   }
   bool member_mode = (mode == "m");
 
-  run_threads(frames, kThreads, kLoops, debug, debug_dir, run_id, member_mode);
+  run_threads(frames, kThreads, kLoops, debug, debug_dir, member_mode);
   return 0;
 }

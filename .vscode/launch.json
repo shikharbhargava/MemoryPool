@@ -9,7 +9,7 @@
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/build/bin/Debug/demo",
-      "args": ["-i", "${workspaceFolder}/data/test_image.png", "-d", "-dd", "${workspaceFolder}/debug/"],
+      "args": [ "-l", "2", "-m", "m"],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}/build/",
       "environment": [],

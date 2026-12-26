@@ -22,9 +22,9 @@ void debug_write(const std::string& dir, const std::string& name, const cv::Mat&
   }
 }
 
-std::string debug_name(const std::string& prefix, int run_id, int instance_id)
+std::string debug_name(const std::string& prefix, int instance_id)
 {
-  return prefix + "_run" + std::to_string(run_id) + "_inst" + std::to_string(instance_id) + ".png";
+  return prefix + "_inst" + std::to_string(instance_id) + ".png";
 }
 }  // namespace
 
@@ -38,9 +38,9 @@ void FrameEnhancer::run(const cv::Mat& input, cv::Mat& bright, cv::Mat& contrast
   cv::addWeighted(bright, 0.5, contrast, 0.5, 0.0, out);
   if (debug_)
   {
-    debug_write(debug_dir_, debug_name("bright", run_id_, instance_id_), bright);
-    debug_write(debug_dir_, debug_name("contrast", run_id_, instance_id_), contrast);
-    debug_write(debug_dir_, debug_name("out", run_id_, instance_id_), out);
+    debug_write(debug_dir_, debug_name("bright", instance_id_), bright);
+    debug_write(debug_dir_, debug_name("contrast", instance_id_), contrast);
+    debug_write(debug_dir_, debug_name("out", instance_id_), out);
     instance_id_++;
   }
 }
@@ -71,8 +71,8 @@ void Normalizer::run(const cv::Mat& input, cv::Mat& scaled, cv::Mat& out) const
   cv::subtract(scaled, cv::Scalar(0.5, 0.5, 0.5), out);
   if (debug_)
   {
-    debug_write(debug_dir_, debug_name("scaled", run_id_, instance_id_), scaled);
-    debug_write(debug_dir_, debug_name("out", run_id_, instance_id_), out);
+    debug_write(debug_dir_, debug_name("scaled", instance_id_), scaled);
+    debug_write(debug_dir_, debug_name("out", instance_id_), out);
     instance_id_++;
   }
 }
@@ -104,10 +104,10 @@ void MotionScorer::run(const cv::Mat& frame, cv::Mat& gray, cv::Mat& previous_gr
   diff.convertTo(score, CV_32FC1);
   if (debug_)
   {
-    debug_write(debug_dir_, debug_name("gray", run_id_, instance_id_), gray);
-    debug_write(debug_dir_, debug_name("previous_gray", run_id_, instance_id_), previous_gray);
-    debug_write(debug_dir_, debug_name("diff", run_id_, instance_id_), diff);
-    debug_write(debug_dir_, debug_name("score", run_id_, instance_id_), score);
+    debug_write(debug_dir_, debug_name("gray", instance_id_), gray);
+    debug_write(debug_dir_, debug_name("previous_gray", instance_id_), previous_gray);
+    debug_write(debug_dir_, debug_name("diff", instance_id_), diff);
+    debug_write(debug_dir_, debug_name("score", instance_id_), score);
     instance_id_++;
   }
 }
