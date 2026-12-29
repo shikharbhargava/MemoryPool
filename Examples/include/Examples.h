@@ -22,8 +22,17 @@
 namespace examples
 {
 
+class Example
+{
+protected:
+  const bool use_local_ = false;
+public:
+  Example(bool use_per_process_allocation = false)
+    : use_local_(use_per_process_allocation) {}
+};
+
 /** @brief Blends a brightened and a contrast-stretched copy of a frame. */
-class FrameEnhancer
+class FrameEnhancer : public Example
 {
 public:
   /**
@@ -33,8 +42,9 @@ public:
    * @param debug_dir Folder for those images.
    */
   explicit FrameEnhancer(memorypool::MemoryPoolPtr<std::byte> pool = nullptr,
+    bool use_per_process_allocation = false,
     bool debug = false, const std::string& debug_dir = "")
-    : pool_(pool), debug_(debug), debug_dir_(debug_dir) {}
+    : Example(use_per_process_allocation), pool_(pool), debug_(debug), debug_dir_(debug_dir) {}
   /**
    * @brief Enhance a frame into out.
    * @param input CV_8UC3 frame.
@@ -64,7 +74,7 @@ private:
  *
  * Needs no scratch memory.
  */
-class Normalizer
+class Normalizer : public Example
 {
 public:
   /**
@@ -76,8 +86,9 @@ public:
    * @param debug_dir Folder for those images.
    */
   explicit Normalizer(memorypool::MemoryPoolPtr<std::byte> /*pool*/ = nullptr,
+    bool use_per_process_allocation = false,
     bool debug = false, const std::string& debug_dir = "")
-    : debug_(debug), debug_dir_(debug_dir) {}
+    : Example(use_per_process_allocation), debug_(debug), debug_dir_(debug_dir) {}
   /**
    * @brief Normalise a frame into out.
    * @param input CV_8UC3 frame.
@@ -98,7 +109,7 @@ private:
 };
 
 /** @brief Scores motion as the grey-level difference from the previous frame. */
-class MotionScorer
+class MotionScorer : public Example
 {
 public:
   /**
@@ -108,8 +119,9 @@ public:
    * @param debug_dir Folder for those images.
    */
   explicit MotionScorer(memorypool::MemoryPoolPtr<std::byte> pool = nullptr,
+    bool use_per_process_allocation = false,
     bool debug = false, const std::string& debug_dir = "")
-    : pool_(pool), debug_(debug), debug_dir_(debug_dir) {}
+    : Example(use_per_process_allocation), pool_(pool), debug_(debug), debug_dir_(debug_dir) {}
   /**
    * @brief Score a frame and remember it for the next call.
    * @param frame CV_8UC3 frame.

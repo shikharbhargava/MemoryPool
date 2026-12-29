@@ -56,14 +56,23 @@ void FrameEnhancer::process(const cv::Mat& input, cv::Mat& out) const
 {
   if (!pool_)
   {
-    run(input, bright_, contrast_, out);
+    if (use_local_)
+    {
+      cv::Mat bright_local;
+      cv::Mat contrast_local;
+      run(input, bright_local, contrast_local, out);
+    }
+    else
+    {
+      run(input, bright_, contrast_, out);
+    }
     return;
   }
   const std::size_t n = bytes_of(input);
   ScratchScope scope(*pool_, { n, n });
-  cv::Mat bright = scope.mat(input.rows, input.cols, input.type());
-  cv::Mat contrast = scope.mat(input.rows, input.cols, input.type());
-  run(input, bright, contrast, out);
+  cv::Mat bright_local = scope.mat(input.rows, input.cols, input.type());
+  cv::Mat contrast_local = scope.mat(input.rows, input.cols, input.type());
+  run(input, bright_local, contrast_local, out);
 }
 
 std::size_t FrameEnhancer::member_bytes() const { return bytes_of(bright_) + bytes_of(contrast_); }
@@ -119,17 +128,29 @@ void MotionScorer::process(const cv::Mat& frame, cv::Mat& score)
 {
   if (!pool_)
   {
-    run(frame, gray_, previous_gray_, diff_, score_);
-    score_.copyTo(score);
+    if (use_local_)
+    {
+      cv::Mat gray_local;
+      cv::Mat previous_gray_local;
+      cv::Mat diff_local;
+      cv::Mat score_local;
+      run(frame, gray_local, previous_gray_local, diff_local, score_local);
+      score_local.copyTo(score);
+    }
+    else
+    {
+      run(frame, gray_, previous_gray_, diff_, score_);
+      score_.copyTo(score);
+    }
   }
   else
   {
     const std::size_t n = frame.total();
     ScratchScope scope(*pool_, { n, n, n });
-    cv::Mat gray = scope.mat(frame.rows, frame.cols, CV_8UC1);
-    cv::Mat previous_gray = scope.mat(frame.rows, frame.cols, CV_8UC1);
-    cv::Mat diff = scope.mat(frame.rows, frame.cols, CV_8UC1);
-    run(frame, gray, previous_gray, diff, score);
+    cv::Mat gray_local = scope.mat(frame.rows, frame.cols, CV_8UC1);
+    cv::Mat previous_gray_local = scope.mat(frame.rows, frame.cols, CV_8UC1);
+    cv::Mat diff_local = scope.mat(frame.rows, frame.cols, CV_8UC1);
+    run(frame, gray_local, previous_gray_local, diff_local, score);
   }
   frame.copyTo(previous_);
 }

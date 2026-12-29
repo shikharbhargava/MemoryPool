@@ -32,10 +32,10 @@ struct Pipeline
 
   MemoryPoolPtr<std::byte> pool = nullptr;  // nullptr: member mode
 
-  explicit Pipeline(MemoryPoolPtr<std::byte> pool_in = nullptr, bool debug = false, const std::string& debug_dir = "")
-    : enhancer(pool_in, debug, sub_dir(debug_dir, "enhancer")),
-    normalizer(pool_in, debug, sub_dir(debug_dir, "normalizer")),
-    scorer(pool_in, debug, sub_dir(debug_dir, "scorer")),
+  explicit Pipeline(MemoryPoolPtr<std::byte> pool_in = nullptr, bool use_local = false, bool debug = false, const std::string& debug_dir = "")
+    : enhancer(pool_in, use_local, debug, sub_dir(debug_dir, "enhancer")),
+    normalizer(pool_in, use_local, debug, sub_dir(debug_dir, "normalizer")),
+    scorer(pool_in, use_local, debug, sub_dir(debug_dir, "scorer")),
     pool(pool_in) {}
 
   // Each class writes files such as "out_inst0.png", so each needs its own folder.
@@ -95,6 +95,7 @@ ArgParser parser_args(int argc, const char** argv)
   parser.addOption("threads", "t", ArgTypes::INT, "Number of threads", true, false, "3");
   parser.addOption("loops", "l", ArgTypes::INT, "Number of loops", true, false, "4");
   parser.addOption("mode", "m", ArgTypes::STRING, "Enable member mode ('m' for member, 'p' for pool)", true, true);
+  parser.addOption("use_local", "u", ArgTypes::BOOL, "Enable use of local allocation (only applicable in member mode)", false, false, "false");
   try
   {
     parser.parse(argc, argv);
@@ -117,7 +118,8 @@ void run_threads(
   int kLoops,
   bool debug,
   const std::string& debug_dir,
-  bool member_mode)
+  bool member_mode,
+  bool use_local)
 {
   MemoryPoolPtr<std::byte> pool = nullptr;
   std::string mode;
@@ -141,12 +143,16 @@ void run_threads(
   for (int t = 0; t < kThreads; ++t)
   {
     // Created on the main thread, then moved to its own thread.
-    auto pipeline = std::make_shared<Pipeline>(pool, debug, debug_dir + "/" + mode + "/thread_" + std::to_string(t));
+    auto pipeline = std::make_shared<Pipeline>(pool, use_local, debug, debug_dir + "/" + mode + "/thread_" + std::to_string(t));
     pipelines.push_back(pipeline);
     threads.emplace_back(
       [&frames = std::as_const(frames), &ready, finished, t, kLoops] (std::shared_ptr<Pipeline> pipeline)
       {
-        for (int i = 0; i < kLoops; ++i) pipeline->run(frames[i % frames.size()]);
+        for (int i = 0; i < kLoops; ++i)
+        {
+          pipeline->run(frames[i % frames.size()]);
+          std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
         ready[t].set_value();
         finished.wait();  // keep the arena alive while main reads stats
       },
@@ -221,7 +227,7 @@ int main(int argc, const char** argv)
     return 1;
   }
   bool member_mode = (mode == "m");
-
-  run_threads(frames, kThreads, kLoops, debug, debug_dir, member_mode);
+  bool use_local = parser.get<bool>("use_local");
+  run_threads(frames, kThreads, kLoops, debug, debug_dir, member_mode, use_local);
   return 0;
 }
