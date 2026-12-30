@@ -7,6 +7,10 @@
 #include <vector>
 #include <filesystem>
 #include <unordered_set>
+#include <cstring>
+#if defined(__linux__)
+#include <pthread.h>
+#endif
 
 #include "Examples.h"
 #include "ArgParser.h"
@@ -23,6 +27,19 @@ namespace
 {
 
 constexpr double MiB = 1024.0 * 1024.0;
+
+void set_thread_name(const std::string& name)
+{
+#if defined(__linux__)
+  // Linux limits thread names to 15 characters plus the null terminator.
+  const std::string thread_name = name.substr(0, 15);
+  const int error = pthread_setname_np(pthread_self(), thread_name.c_str());
+  if (error != 0)
+    std::cerr << "Unable to name thread '" << thread_name << "': " << std::strerror(error) << "\n";
+#else
+  (void)name;
+#endif
+}
 
 struct Pipeline
 {
@@ -96,6 +113,7 @@ ArgParser parser_args(int argc, const char** argv)
   parser.addOption("loops", "l", ArgTypes::INT, "Number of loops", true, false, "4");
   parser.addOption("mode", "m", ArgTypes::STRING, "Enable member mode ('m' for member, 'p' for pool)", true, true);
   parser.addOption("use_local", "u", ArgTypes::BOOL, "Enable use of local allocation (only applicable in member mode)", false, false, "false");
+  parser.addOption("--cv_threads", "cv", ArgTypes::INT, "Number of cv's threads", true, false, "1");
   try
   {
     parser.parse(argc, argv);
@@ -148,6 +166,7 @@ void run_threads(
     threads.emplace_back(
       [&frames = std::as_const(frames), &ready, finished, t, kLoops] (std::shared_ptr<Pipeline> pipeline)
       {
+        set_thread_name("pipeline_" + std::to_string(t));
         for (int i = 0; i < kLoops; ++i)
         {
           pipeline->run(frames[i % frames.size()]);
@@ -176,9 +195,12 @@ void run_threads(
 
 int main(int argc, const char** argv)
 {
+  set_thread_name("demo_main");
   ArgParser parser = parser_args(argc, argv);
   bool debug = parser.get<bool>("debug");
   int run_id = parser.get<int>("run_id");
+  size_t cv_threads = parser.get<int>("cv_threads");
+  cv::setNumThreads(cv_threads);
   std::string debug_dir = parser.get<std::string>("debug_dir");
   if (debug)
   {
