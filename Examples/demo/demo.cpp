@@ -113,7 +113,7 @@ ArgParser parser_args(int argc, const char** argv)
   parser.addOption("loops", "l", ArgTypes::INT, "Number of loops", true, false, "4");
   parser.addOption("mode", "m", ArgTypes::STRING, "Enable member mode ('m' for member, 'p' for pool)", true, true);
   parser.addOption("use_local", "u", ArgTypes::BOOL, "Enable use of local allocation (only applicable in member mode)", false, false, "false");
-  parser.addOption("--cv_threads", "cv", ArgTypes::INT, "Number of cv's threads", true, false, "1");
+  parser.addOption("cv_threads", "cv", ArgTypes::INT, "Number of cv's threads", true, false, "1");
   try
   {
     parser.parse(argc, argv);
